@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-07",
-  "checkedAt": "2026-12-07T21:53:09.008Z",
+  "checkedAt": "2026-12-08T07:42:14.487Z",
   "slots": [
     {
       "scheduledAt": "2026-12-07T00:07:00.000Z",
@@ -3122,7 +3122,12 @@
           "appId": 1498570,
           "status": "unknown"
         }
-      ]
+      ],
+      "dispatch": {
+        "runId": "47849338232",
+        "attempt": 1,
+        "reason": "skipped"
+      }
     },
     {
       "scheduledAt": "2026-12-07T19:52:00.000Z",
@@ -3147,7 +3152,12 @@
           "appId": 1498570,
           "status": "unknown"
         }
-      ]
+      ],
+      "dispatch": {
+        "runId": "47849338232",
+        "attempt": 1,
+        "reason": "skipped"
+      }
     },
     {
       "scheduledAt": "2026-12-07T20:07:00.000Z",
@@ -3172,7 +3182,12 @@
           "appId": 1498570,
           "status": "unknown"
         }
-      ]
+      ],
+      "dispatch": {
+        "runId": "47849338232",
+        "attempt": 1,
+        "reason": "skipped"
+      }
     },
     {
       "scheduledAt": "2026-12-07T20:22:00.000Z",
@@ -3197,7 +3212,12 @@
           "appId": 1498570,
           "status": "unknown"
         }
-      ]
+      ],
+      "dispatch": {
+        "runId": "47849338232",
+        "attempt": 1,
+        "reason": "skipped"
+      }
     },
     {
       "scheduledAt": "2026-12-07T20:37:00.000Z",
@@ -3222,7 +3242,12 @@
           "appId": 1498570,
           "status": "unknown"
         }
-      ]
+      ],
+      "dispatch": {
+        "runId": "47849338232",
+        "attempt": 1,
+        "reason": "skipped"
+      }
     },
     {
       "scheduledAt": "2026-12-07T20:52:00.000Z",
@@ -3247,7 +3272,12 @@
           "appId": 1498570,
           "status": "unknown"
         }
-      ]
+      ],
+      "dispatch": {
+        "runId": "47849338232",
+        "attempt": 1,
+        "reason": "skipped"
+      }
     },
     {
       "scheduledAt": "2026-12-07T21:07:00.000Z",
@@ -3272,7 +3302,12 @@
           "appId": 1498570,
           "status": "unknown"
         }
-      ]
+      ],
+      "dispatch": {
+        "runId": "47849338232",
+        "attempt": 1,
+        "reason": "skipped"
+      }
     },
     {
       "scheduledAt": "2026-12-07T21:22:00.000Z",
@@ -3297,57 +3332,312 @@
           "appId": 1498570,
           "status": "unknown"
         }
-      ]
+      ],
+      "dispatch": {
+        "runId": "47849338232",
+        "attempt": 1,
+        "reason": "skipped"
+      }
     },
     {
       "scheduledAt": "2026-12-07T21:37:00.000Z",
       "games": [
         {
           "appId": 1364780,
-          "status": "pending"
+          "status": "unknown"
         },
         {
           "appId": 1778820,
-          "status": "pending"
+          "status": "unknown"
         },
         {
           "appId": 1384160,
-          "status": "pending"
+          "status": "unknown"
         },
         {
           "appId": 2157560,
-          "status": "pending"
+          "status": "unknown"
         },
         {
           "appId": 1498570,
-          "status": "pending"
+          "status": "unknown"
         }
-      ]
+      ],
+      "dispatch": {
+        "runId": "47849338232",
+        "attempt": 1,
+        "reason": "skipped"
+      }
     },
     {
       "scheduledAt": "2026-12-07T21:52:00.000Z",
       "games": [
         {
           "appId": 1364780,
-          "status": "pending"
+          "status": "unknown"
         },
         {
           "appId": 1778820,
-          "status": "pending"
+          "status": "unknown"
         },
         {
           "appId": 1384160,
-          "status": "pending"
+          "status": "unknown"
         },
         {
           "appId": 2157560,
-          "status": "pending"
+          "status": "unknown"
         },
         {
           "appId": 1498570,
-          "status": "pending"
+          "status": "unknown"
         }
-      ]
+      ],
+      "dispatch": {
+        "runId": "47849338232",
+        "attempt": 1,
+        "reason": "skipped"
+      }
+    },
+    {
+      "scheduledAt": "2026-12-07T22:07:00.000Z",
+      "games": [
+        {
+          "appId": 1364780,
+          "status": "unknown"
+        },
+        {
+          "appId": 1778820,
+          "status": "unknown"
+        },
+        {
+          "appId": 1384160,
+          "status": "unknown"
+        },
+        {
+          "appId": 2157560,
+          "status": "unknown"
+        },
+        {
+          "appId": 1498570,
+          "status": "unknown"
+        }
+      ],
+      "dispatch": {
+        "runId": "47928905846",
+        "attempt": 1,
+        "reason": "skipped"
+      }
+    },
+    {
+      "scheduledAt": "2026-12-07T22:22:00.000Z",
+      "games": [
+        {
+          "appId": 1364780,
+          "status": "unknown"
+        },
+        {
+          "appId": 1778820,
+          "status": "unknown"
+        },
+        {
+          "appId": 1384160,
+          "status": "unknown"
+        },
+        {
+          "appId": 2157560,
+          "status": "unknown"
+        },
+        {
+          "appId": 1498570,
+          "status": "unknown"
+        }
+      ],
+      "dispatch": {
+        "runId": "47928905846",
+        "attempt": 1,
+        "reason": "skipped"
+      }
+    },
+    {
+      "scheduledAt": "2026-12-07T22:37:00.000Z",
+      "games": [
+        {
+          "appId": 1364780,
+          "status": "unknown"
+        },
+        {
+          "appId": 1778820,
+          "status": "unknown"
+        },
+        {
+          "appId": 1384160,
+          "status": "unknown"
+        },
+        {
+          "appId": 2157560,
+          "status": "unknown"
+        },
+        {
+          "appId": 1498570,
+          "status": "unknown"
+        }
+      ],
+      "dispatch": {
+        "runId": "47928905846",
+        "attempt": 1,
+        "reason": "skipped"
+      }
+    },
+    {
+      "scheduledAt": "2026-12-07T22:52:00.000Z",
+      "games": [
+        {
+          "appId": 1364780,
+          "status": "unknown"
+        },
+        {
+          "appId": 1778820,
+          "status": "unknown"
+        },
+        {
+          "appId": 1384160,
+          "status": "unknown"
+        },
+        {
+          "appId": 2157560,
+          "status": "unknown"
+        },
+        {
+          "appId": 1498570,
+          "status": "unknown"
+        }
+      ],
+      "dispatch": {
+        "runId": "47928905846",
+        "attempt": 1,
+        "reason": "skipped"
+      }
+    },
+    {
+      "scheduledAt": "2026-12-07T23:07:00.000Z",
+      "games": [
+        {
+          "appId": 1364780,
+          "status": "unknown"
+        },
+        {
+          "appId": 1778820,
+          "status": "unknown"
+        },
+        {
+          "appId": 1384160,
+          "status": "unknown"
+        },
+        {
+          "appId": 2157560,
+          "status": "unknown"
+        },
+        {
+          "appId": 1498570,
+          "status": "unknown"
+        }
+      ],
+      "dispatch": {
+        "runId": "47928905846",
+        "attempt": 1,
+        "reason": "skipped"
+      }
+    },
+    {
+      "scheduledAt": "2026-12-07T23:22:00.000Z",
+      "games": [
+        {
+          "appId": 1364780,
+          "status": "unknown"
+        },
+        {
+          "appId": 1778820,
+          "status": "unknown"
+        },
+        {
+          "appId": 1384160,
+          "status": "unknown"
+        },
+        {
+          "appId": 2157560,
+          "status": "unknown"
+        },
+        {
+          "appId": 1498570,
+          "status": "unknown"
+        }
+      ],
+      "dispatch": {
+        "runId": "47928905846",
+        "attempt": 1,
+        "reason": "skipped"
+      }
+    },
+    {
+      "scheduledAt": "2026-12-07T23:37:00.000Z",
+      "games": [
+        {
+          "appId": 1364780,
+          "status": "unknown"
+        },
+        {
+          "appId": 1778820,
+          "status": "unknown"
+        },
+        {
+          "appId": 1384160,
+          "status": "unknown"
+        },
+        {
+          "appId": 2157560,
+          "status": "unknown"
+        },
+        {
+          "appId": 1498570,
+          "status": "unknown"
+        }
+      ],
+      "dispatch": {
+        "runId": "47928905846",
+        "attempt": 1,
+        "reason": "skipped"
+      }
+    },
+    {
+      "scheduledAt": "2026-12-07T23:52:00.000Z",
+      "games": [
+        {
+          "appId": 1364780,
+          "status": "unknown"
+        },
+        {
+          "appId": 1778820,
+          "status": "unknown"
+        },
+        {
+          "appId": 1384160,
+          "status": "unknown"
+        },
+        {
+          "appId": 2157560,
+          "status": "unknown"
+        },
+        {
+          "appId": 1498570,
+          "status": "unknown"
+        }
+      ],
+      "dispatch": {
+        "runId": "47928905846",
+        "attempt": 1,
+        "reason": "skipped"
+      }
     }
   ]
 }
