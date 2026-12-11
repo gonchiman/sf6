@@ -88,11 +88,12 @@ test('the version dialog has an accessible heading, close action and labelled hi
   assert.doesNotMatch(html, /稼働中|最新取得版/)
 })
 
-test('history preserves both v2 changes, four retrospective releases and chronological commit links', () => {
+test('history includes the current release, both v2 changes and four retrospective releases', () => {
   const html = renderToStaticMarkup(createElement(VersionDialog, { onClose: () => {} }))
   const rows = html.match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1].match(/<tr>[\s\S]*?<\/tr>/g) ?? []
-  assert.equal(rows.length, 6)
+  assert.equal(rows.length, 7)
   const expected = [
+    ['v3', '2026-12-11T16:48:24+09:00', '987e5eb'],
     ['v2', '2026-11-05T19:28:01+09:00', '95a35bf'],
     ['v2', '2026-11-05T18:42:49+09:00', 'c07e354'],
     ['v1', '2026-11-02T17:31:21+09:00', '528819d'],
@@ -108,7 +109,7 @@ test('history preserves both v2 changes, four retrospective releases and chronol
     assert.ok(commitLink)
     assert.ok(commitLink[1].startsWith(shortSha))
     assert.match(commitLink[0], /target="_blank" rel="noreferrer"/)
-    assert.equal(row.includes('後付けの版名'), index >= 2)
+    assert.equal(row.includes('後付けの版名'), index >= 3)
   }
   assert.equal((html.match(/後付けの版名/g) ?? []).length, 4)
 })

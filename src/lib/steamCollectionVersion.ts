@@ -1,6 +1,6 @@
 // Shared by the browser and collection CLI. Keep this module free of Node APIs.
 // Update the history and docs/steam-player-count/CHANGELOG.md when collection behavior changes.
-export const STEAM_COLLECTION_VERSION = 'v2'
+export const STEAM_COLLECTION_VERSION = 'v3'
 
 export interface SteamCollectionChange {
   readonly committedAt: string
@@ -17,6 +17,14 @@ export interface SteamCollectionRelease {
 // Dates are implementation commit dates (JST), not deployment or run start dates.
 // Versions before v2 were assigned retrospectively on 2026-11-05.
 export const STEAM_COLLECTION_HISTORY: readonly SteamCollectionRelease[] = [
+  {
+    version: 'v3', retrospective: false,
+    changes: [{
+      committedAt: '2026-12-11T16:48:24+09:00',
+      summary: '長時間の起動待ちを検出し、次の予定枠で取得を再開',
+      commitSha: '987e5ebaffde8bb360599668c6795b0b938291c8',
+    }],
+  },
   {
     version: 'v2', retrospective: false,
     changes: [
