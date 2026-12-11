@@ -11,7 +11,7 @@ test('reconciliation reads a dispatcher that started the previous day and collec
     displayTitle: 'Steam observation 2026-11-06T02:22:00.000Z', createdAt: '2026-11-06T02:22:01Z' }
   const results = STEAM_PLAYER_COUNT_GAMES.map(({ appId }, index) => index === 0
     ? { appId, status: 'succeeded', observedAt: '2026-11-06T02:22:03.500Z', playerCount: 100 }
-    : { appId, status: 'failed', errorCode: 'backoff' })
+    : { appId, status: 'failed', errorCode: index === 1 ? 'slot-expired' : 'backoff' })
   const logLine = (job: string, value: unknown) => `${job}\tUNKNOWN STEP\t2026-11-06T02:22:08.0000000Z ${JSON.stringify(value)}`
   const evidence = await readSteamCollectionEvidence(now, async args => {
     if (args[1] === 'list') {
@@ -32,6 +32,10 @@ test('reconciliation reads a dispatcher that started the previous day and collec
           runId: '999', stage: 'collection-dispatch', httpStatus: 500, unexpected: 'private' }),
         logLine('dispatch', { event: 'slot-skipped', scheduledAt: '2026-11-06T01:37:00.000Z', reason: 'current-slot' }),
         logLine('dispatch', { event: 'slot-failed', scheduledAt: '2026-11-06T00:52:00.000Z' }),
+        logLine('dispatch', { event: 'collection-stale-queued', scheduledAt: '2026-11-06T01:52:00.000Z',
+          runId: '203', runAttempt: 2, runStatus: 'queued', jobCount: 0 }),
+        logLine('dispatch', { event: 'collection-stale-queued', scheduledAt: '2026-11-06T02:07:00.000Z',
+          runId: '204', runAttempt: 1, runStatus: 'queued', jobCount: 1 }),
       ].join('\n')
     }
     if (args[0] === 'api') return JSON.stringify({ total_count: 2, jobs: [
@@ -41,8 +45,11 @@ test('reconciliation reads a dispatcher that started the previous day and collec
     assert.ok(args.includes('--job') && args.includes('300'))
     return logLine('collect', { successfulGames: 1, results })
   })
-  assert.deepEqual(evidence.dispatch, [{ scheduledAt: '2026-11-06T01:22:00.000Z',
-    runId: '100', attempt: 2, reason: 'failed', httpStatus: 500 }])
+  assert.deepEqual(evidence.dispatch, [
+    { scheduledAt: '2026-11-06T01:22:00.000Z', runId: '100', attempt: 2, reason: 'failed', httpStatus: 500 },
+    { scheduledAt: '2026-11-06T01:52:00.000Z', runId: '100', attempt: 2, reason: 'stale-queued',
+      collectionRunId: '203', collectionAttempt: 2 },
+  ])
   assert.equal(evidence.collections.length, 1)
   assert.equal(evidence.collections[0].scheduledAt, '2026-11-06T02:22:00.000Z')
   assert.equal(evidence.collections[0].collectFailed, true)

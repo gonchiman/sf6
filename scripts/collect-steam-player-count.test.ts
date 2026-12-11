@@ -35,6 +35,54 @@ test('local single collection needs no secret and uses independent observation i
   assert.match(observation.id, /^observation-2026-10-31T10-07-12-000Z-local-test$/)
 })
 
+const scheduled = { ...allowed, GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_ACTOR: 'github-actions[bot]',
+  STEAM_COLLECTION_SCHEDULED_AT: '2026-12-07T19:22:00.000Z' }
+
+test('a scheduled batch that starts at the next observation boundary records five expiries without fetching', async () => {
+  const batch = await collectSteamPlayerCounts({
+    env: scheduled, now: () => new Date('2026-12-07T19:30:00.000Z'),
+    fetch: async () => assert.fail('expired collection must never reach Steam'),
+  })
+  assert.deepEqual(batch.results, STEAM_PLAYER_COUNT_GAMES.map(game => ({
+    appId: game.appId, status: 'failed', errorCode: 'slot-expired',
+  })))
+})
+
+test('scheduled input must identify a valid elapsed start time and manual dispatch accepts an empty input', async () => {
+  const beforeSlot = { env: scheduled, now: () => new Date('2026-12-07T19:21:59.999Z') }
+  const badSlot = { ...beforeSlot, env: { ...scheduled, STEAM_COLLECTION_SCHEDULED_AT: '2026-12-07T19:21:00.000Z' } }
+  const emptyBotSlot = { ...beforeSlot, env: { ...scheduled, STEAM_COLLECTION_SCHEDULED_AT: '' } }
+  for (const options of [beforeSlot, badSlot, emptyBotSlot]) {
+    await assert.rejects(collectSteamPlayerCount({ ...options, fetch: async () => assert.fail('invalid slot must never reach Steam') }), /arguments/)
+  }
+  const observation = await collectSteamPlayerCount({
+    env: { ...scheduled, GITHUB_ACTOR: 'gonchiman', STEAM_COLLECTION_SCHEDULED_AT: '' }, now: beforeSlot.now, fetch: async () => response(),
+  })
+  assert.equal(observation.observedAt, '2026-12-07T19:21:59.999Z')
+})
+
+test('scheduled batch keeps an in-slot observation and drops the response that reaches the boundary', async () => {
+  let current = '2026-12-07T19:29:59.500Z'
+  let calls = 0
+  const batch = await collectSteamPlayerCounts({ env: scheduled, now: () => new Date(current), fetch: async () => {
+    if (++calls === 2) current = '2026-12-07T19:30:00.000Z'
+    return response()
+  } })
+  assert.equal(calls, 2)
+  assert.equal(batch.results[0].status, 'succeeded')
+  assert.ok(batch.results.slice(1).every(item => item.status === 'failed' && item.errorCode === 'slot-expired'))
+})
+
+test('scheduled collection skips a retry whose wait would reach the observation boundary', async () => {
+  let calls = 0
+  await assert.rejects(collectSteamPlayerCount({
+    env: scheduled, now: () => new Date('2026-12-07T19:29:59.500Z'),
+    fetch: async () => { calls++; return new Response('', { status: 503 }) },
+    wait: async () => assert.fail('retry cannot become eligible after the deadline'),
+  }), /slot-expired/)
+  assert.equal(calls, 1)
+})
+
 test('retries transient failures only and uses the successful request time', async () => {
   let calls = 0
   const waits: number[] = []

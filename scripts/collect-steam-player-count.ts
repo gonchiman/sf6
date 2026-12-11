@@ -3,13 +3,16 @@ import { appendFile, mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
-import { parseSteamPlayerCountObservation } from '../src/lib/steamPlayerCount.ts'
+import {
+  isSteamCollectionScheduledAt, STEAM_COLLECTION_ERROR_CODES, STEAM_COLLECTION_SCHEDULE_OFFSET_MS,
+} from '../src/lib/steamCollectionHistory.ts'
+import { parseSteamPlayerCountObservation, STEAM_PLAYER_COUNT_SLOT_MS } from '../src/lib/steamPlayerCount.ts'
 import { DEFAULT_STEAM_PLAYER_COUNT_GAME, getSteamPlayerCountGame, STEAM_PLAYER_COUNT_GAMES } from '../src/lib/steamPlayerCountGames.ts'
 import type { SteamPlayerCountAppId, SteamPlayerCountObservation } from '../src/types/steamPlayerCount.ts'
 import { checkSteamParents, steamJson } from './lib/steam-player-count-files.ts'
 
 type Environment = Record<string, string | undefined>
-type CollectionErrorCode = 'runner' | 'arguments' | 'http' | 'backoff' | 'response' | 'network' | 'output'
+type CollectionErrorCode = typeof STEAM_COLLECTION_ERROR_CODES[number]
 export interface SteamPlayerCountCapture {
   schemaVersion: 1
   appId: SteamPlayerCountAppId
@@ -66,7 +69,7 @@ export function parseSteamPlayerCountBatch(value: unknown): SteamPlayerCountBatc
       if (capture.observation.runId !== input.runId || capture.observation.runAttempt !== input.runAttempt) throw new SteamPlayerCountCollectionError('response')
       return { appId: game.appId, status: 'succeeded', capture }
     }
-    if (item.status !== 'failed' || !['runner', 'arguments', 'http', 'backoff', 'response', 'network', 'output'].includes(item.errorCode as string)) {
+    if (item.status !== 'failed' || !STEAM_COLLECTION_ERROR_CODES.some(code => code === item.errorCode)) {
       throw new SteamPlayerCountCollectionError('response')
     }
     return { appId: game.appId, status: 'failed', errorCode: item.errorCode as CollectionErrorCode }
@@ -137,19 +140,39 @@ export interface SteamPlayerCountCollectionOptions {
   uuid?: () => string
 }
 
+function remainingCollectionTime(scheduledAt: number | null, timestamp: number): number {
+  if (scheduledAt === null) return Infinity
+  if (timestamp < scheduledAt) throw new SteamPlayerCountCollectionError('arguments')
+  // Each scheduled start is inside its observation bucket. At :22 the cutoff is :30.
+  const remaining = scheduledAt + STEAM_PLAYER_COUNT_SLOT_MS - STEAM_COLLECTION_SCHEDULE_OFFSET_MS - timestamp
+  if (remaining <= 0) throw new SteamPlayerCountCollectionError('slot-expired')
+  return remaining
+}
+
 export async function collectSteamPlayerCount(options: SteamPlayerCountCollectionOptions = {}): Promise<SteamPlayerCountObservation> {
   const game = getSteamPlayerCountGame(options.appId ?? DEFAULT_STEAM_PLAYER_COUNT_GAME.appId)
   const env = options.env ?? process.env
   const { runId, runAttempt } = collectionIdentity(env)
+  const scheduledText = env.STEAM_COLLECTION_SCHEDULED_AT
+  const botDispatch = env.GITHUB_ACTIONS === 'true' && env.GITHUB_EVENT_NAME === 'workflow_dispatch'
+    && env.GITHUB_ACTOR === 'github-actions[bot]'
+  if (botDispatch && !scheduledText) throw new SteamPlayerCountCollectionError('arguments')
+  if (scheduledText && !isSteamCollectionScheduledAt(scheduledText)) throw new SteamPlayerCountCollectionError('arguments')
+  const scheduledAt = scheduledText ? Date.parse(scheduledText) : null
   const now = options.now ?? (() => new Date()), fetchData = options.fetch ?? fetch
   const timeoutMs = options.timeoutMs ?? 15_000
   if (!Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 60_000) throw new SteamPlayerCountCollectionError('arguments')
   for (let attempt = 0; attempt < 3; attempt++) {
-    const requestStartedAt = now().toISOString(), controller = new AbortController()
+    const requestTime = now()
+    const timeLeft = remainingCollectionTime(scheduledAt, requestTime.getTime())
+    const requestStartedAt = requestTime.toISOString(), controller = new AbortController()
     let retry = true, retryAfter = 500 * 2 ** attempt
     let timer: ReturnType<typeof setTimeout> | undefined
     const deadline = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => { controller.abort(); reject(new SteamPlayerCountCollectionError('network')) }, timeoutMs)
+      timer = setTimeout(() => {
+        controller.abort()
+        reject(new SteamPlayerCountCollectionError(timeLeft <= timeoutMs ? 'slot-expired' : 'network'))
+      }, Math.min(timeoutMs, timeLeft))
     })
     try {
       const request = (async () => {
@@ -174,7 +197,9 @@ export async function collectSteamPlayerCount(options: SteamPlayerCountCollectio
           throw new SteamPlayerCountCollectionError(stopBatch ? 'backoff' : 'http')
         }
         const playerCount = parseSteamPlayerCountResponse(await responseJson(response))
-        const observedAt = now().toISOString()
+        const observationTime = now()
+        remainingCollectionTime(scheduledAt, observationTime.getTime())
+        const observedAt = observationTime.toISOString()
         const namespace = game.appId === DEFAULT_STEAM_PLAYER_COUNT_GAME.appId ? '' : `${game.appId}-`
         return parseSteamPlayerCountObservation({
           id: runId === null ? `observation-${namespace}${observedAt.replace(/[:.]/g, '-')}-${(options.uuid ?? randomUUID)()}` : `steam-${namespace}${runId}-${runAttempt}`,
@@ -183,9 +208,13 @@ export async function collectSteamPlayerCount(options: SteamPlayerCountCollectio
       })()
       return await Promise.race([request, deadline])
     } catch (error) {
-      if (error instanceof SteamPlayerCountCollectionError && ['response', 'backoff'].includes(error.code)) retry = false
+      if (scheduledAt !== null) remainingCollectionTime(scheduledAt, now().getTime())
+      if (error instanceof SteamPlayerCountCollectionError && ['response', 'backoff', 'slot-expired'].includes(error.code)) retry = false
       if (!retry || attempt === 2) throw error instanceof SteamPlayerCountCollectionError ? error : new SteamPlayerCountCollectionError('network')
     } finally { clearTimeout(timer); controller.abort() }
+    if (scheduledAt !== null && remainingCollectionTime(scheduledAt, now().getTime()) <= retryAfter) {
+      throw new SteamPlayerCountCollectionError('slot-expired')
+    }
     await (options.wait ?? delay)(retryAfter)
   }
   throw new SteamPlayerCountCollectionError('network')

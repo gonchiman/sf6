@@ -2,6 +2,7 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 import { appendFile } from 'node:fs/promises'
+import { isSteamCollectionScheduledAt } from '../src/lib/steamCollectionHistory.ts'
 import { steamCollectionVersion } from './lib/steam-collection-version.ts'
 
 export const STEAM_DISPATCH_INTERVAL_MS = 15 * 60 * 1000
@@ -14,10 +15,14 @@ const OFFSET_MS = 7 * 60 * 1000
 const MAX_LATENESS_MS = 60 * 1000
 const MAX_DISPATCH_ATTEMPTS = 22
 const COLLECTION_RECHECK_MS = 5_000
-const API = 'https://api.github.com/repos/gonchiman/sf6/actions/workflows/'
-const RUN_API = 'https://api.github.com/repos/gonchiman/sf6/actions/runs/'
+const COLLECTION_QUEUE_TIMEOUT_MS = 30 * 60_000
+const REPO_API = 'https://api.github.com/repos/gonchiman/sf6/'
+const API = REPO_API + 'actions/workflows/'
+const RUN_API = REPO_API + 'actions/runs/'
+const CONTENTS_API = REPO_API + 'contents/'
 const DRIVER = 'steam-player-count-dispatch.yml'
 const COLLECTOR = 'steam-player-count.yml'
+const COLLECTION_TITLE_PREFIX = 'Steam observation '
 const HANDOFF_POLL_MS = 10_000
 const MAX_HANDOFF_POLLS = 12
 const HANDOFF_JSON_LIMIT = 1024 * 1024
@@ -118,8 +123,13 @@ function collectionRun(latest: unknown) {
     || typeof latest.status !== 'string'
     || !['queued', 'in_progress', 'waiting', 'requested', 'pending', 'completed'].includes(latest.status)) throw new DispatchRequestError()
   if (!Number.isFinite(Date.parse(latest.created_at)) || !Number.isFinite(Date.parse(latest.updated_at))) throw new DispatchRequestError()
+  const title = latest.display_title
+  const slot = typeof title === 'string' && title.startsWith(COLLECTION_TITLE_PREFIX) ? title.slice(COLLECTION_TITLE_PREFIX.length) : null
   return { id: positiveId(latest.id), attempt: positiveAttempt(latest.run_attempt), status: latest.status,
-    createdAt: latest.created_at, updatedAt: latest.updated_at }
+    createdAt: latest.created_at, updatedAt: latest.updated_at,
+    scheduledAt: isSteamCollectionScheduledAt(slot) ? slot : null,
+    headSha: typeof latest.head_sha === 'string' && /^[0-9a-f]{40}$/.test(latest.head_sha) ? latest.head_sha : null,
+    startedByActions: record(latest.actor) && latest.actor.login === 'github-actions[bot]' }
 }
 type CollectionRun = ReturnType<typeof collectionRun>
 
@@ -132,13 +142,40 @@ function collectionBlock(run: CollectionRun | null, boundary: number): 'current-
   if (!run) return null
   // Compare aligned slots, not elapsed milliseconds: GitHub can create a run a
   // second after its dispatch, which must not suppress the next 15-minute slot.
-  const difference = slotAt(Date.parse(run.createdAt)) - slotAt(boundary)
+  const latestSlot = slotAt(Math.max(Date.parse(run.createdAt), run.scheduledAt ? Date.parse(run.scheduledAt) : -Infinity))
+  const difference = latestSlot - slotAt(boundary)
   return difference > 0 ? 'future-slot' : difference === 0 ? 'current-slot' : run.status !== 'completed' ? 'active-run' : null
 }
 
 function collectionFields(run: CollectionRun | null): LogFields {
   return { runId: run?.id ?? null, runAttempt: run?.attempt ?? null, runStatus: run?.status ?? null,
     runCreatedAt: run?.createdAt ?? null, runUpdatedAt: run?.updatedAt ?? null }
+}
+
+function sameQueuedCollection(a: CollectionRun, b: CollectionRun | null): boolean {
+  return b !== null && a.status === 'queued' && b.status === 'queued'
+    && a.id === b.id && a.attempt === b.attempt && a.createdAt === b.createdAt && a.updatedAt === b.updatedAt
+    && a.scheduledAt === b.scheduledAt && a.headSha === b.headSha && a.startedByActions === b.startedByActions
+}
+
+function emptyCollectionJobs(value: unknown): boolean {
+  if (!record(value) || !Number.isSafeInteger(value.total_count) || !Array.isArray(value.jobs)) throw new DispatchRequestError()
+  if (value.total_count === 0) {
+    if (value.jobs.length !== 0) throw new DispatchRequestError()
+    return true
+  }
+  if (Number(value.total_count) < 1 || value.jobs.length !== 1) throw new DispatchRequestError()
+  return false
+}
+
+function collectorChecksSlot(value: unknown): boolean {
+  if (!record(value) || value.type !== 'file' || value.encoding !== 'base64' || typeof value.content !== 'string') {
+    throw new DispatchRequestError()
+  }
+  const source = Buffer.from(value.content, 'base64').toString('utf8')
+  // Read the workflow from the queued run's own commit. A v2 run can still wake
+  // up and collect without a deadline, even after main has been upgraded.
+  return source.split(/\r?\n/).some(line => line.trim() === 'STEAM_COLLECTION_SCHEDULED_AT: ${{ inputs.scheduled_at }}')
 }
 
 // Only fixed operation names are logged, never URLs, headers or response bodies.
@@ -225,7 +262,7 @@ export async function runSteamPlayerCountDispatcher(options: {
     ? [401, 403, 404].includes(error.status ?? 0) ? 'access-denied' : error.status === 429 ? 'rate-limited' : null : null
 
   const request = async (path: string, method: 'GET' | 'POST' = 'GET', settings: {
-    deadline?: number; runEndpoint?: boolean; body?: unknown; limit?: number; stage?: string
+    deadline?: number; endpoint?: 'runs' | 'contents'; body?: unknown; limit?: number; stage?: string
   } = {}): Promise<unknown> => {
     const operation = settings.stage ?? requestStage(path, method), started = monotonicNow()
     stage = operation
@@ -238,7 +275,8 @@ export async function runSteamPlayerCountDispatcher(options: {
     })
     try {
       return await Promise.race([timeout, (async () => {
-        const response = await fetchData((settings.runEndpoint ? RUN_API : API) + path, {
+        const endpoint = settings.endpoint === 'runs' ? RUN_API : settings.endpoint === 'contents' ? CONTENTS_API : API
+        const response = await fetchData(endpoint + path, {
           method, redirect: 'error', credentials: 'omit', signal: controller.signal,
           headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${env.GH_TOKEN}`,
             'X-GitHub-Api-Version': '2026-03-10', ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}) },
@@ -274,7 +312,7 @@ export async function runSteamPlayerCountDispatcher(options: {
   const gate = async (phaseDeadline: number): Promise<boolean> => {
     if (!workflowActive(await request(DRIVER, 'GET', { deadline: phaseDeadline }))) { result.reason = 'dispatcher-disabled'; return false }
     if (!workflowActive(await request(COLLECTOR, 'GET', { deadline: phaseDeadline }))) { result.reason = 'collector-disabled'; return false }
-    const run = dispatcherRun(await request(currentId!, 'GET', { deadline: phaseDeadline, runEndpoint: true, limit: HANDOFF_JSON_LIMIT }))
+    const run = dispatcherRun(await request(currentId!, 'GET', { deadline: phaseDeadline, endpoint: 'runs', limit: HANDOFF_JSON_LIMIT }))
     if (run.id !== currentId || run.attempt !== currentAttempt) throw new DispatchRequestError()
     if (run.status === 'completed' || run.conclusion !== null) { result.reason = 'cancelled'; return false }
     return true
@@ -304,7 +342,7 @@ export async function runSteamPlayerCountDispatcher(options: {
       result.reason = 'collector-disabled'; return { run: initial, reason: result.reason }
     }
     const detail = collectionRun(await request(initial.id, 'GET', {
-      deadline: slotDeadline, runEndpoint: true, stage: 'collection-run-recheck',
+      deadline: slotDeadline, endpoint: 'runs', stage: 'collection-run-recheck',
     }))
     if (detail.id !== initial.id) throw new DispatchRequestError()
     logCollection(detail, boundary)
@@ -318,7 +356,31 @@ export async function runSteamPlayerCountDispatcher(options: {
       || Date.parse(latest.updatedAt) > Date.parse(detail.updatedAt)) return { run: latest, reason: 'run-changed' }
     const reason = collectionBlock(detail, boundary)
     if (!reason) emit('collection-recheck-cleared', { ...slotFields(boundary), ...collectionFields(detail) })
-    return { run: detail, reason }
+    const lastChange = Math.max(Date.parse(detail.createdAt), Date.parse(detail.updatedAt))
+    if (reason !== 'active-run' || !detail.startedByActions || !detail.headSha
+      || now() - lastChange < COLLECTION_QUEUE_TIMEOUT_MS
+      || !sameQueuedCollection(detail, initial) || !sameQueuedCollection(detail, latest)) return { run: detail, reason }
+
+    const jobs = await request(`${detail.id}/attempts/${detail.attempt}/jobs?per_page=1`, 'GET', {
+      deadline: slotDeadline, endpoint: 'runs', stage: 'collection-queued-jobs',
+    })
+    if (!emptyCollectionJobs(jobs)) return { run: detail, reason }
+    const workflow = await request(`.github/workflows/${COLLECTOR}?ref=${detail.headSha}`, 'GET', {
+      deadline: slotDeadline, endpoint: 'contents', stage: 'collection-queued-workflow',
+    })
+    if (!collectorChecksSlot(workflow)) return { run: detail, reason: 'queued-before-slot-guard' }
+    const latestAfterProof = latestCollection(await request(`${COLLECTOR}/runs?branch=main&per_page=1`, 'GET', {
+      deadline: slotDeadline, stage: 'collection-list-before-recovery',
+    }))
+    if (!sameQueuedCollection(detail, latestAfterProof)) return { run: latestAfterProof, reason: 'run-changed' }
+    const createdAt = Date.parse(detail.createdAt)
+    const inferredSlot = slotAt(createdAt) * STEAM_DISPATCH_INTERVAL_MS + OFFSET_MS
+    // GitHub may return only the default title for a jobless run. Use the
+    // creation time only when it falls within the dispatcher's start window.
+    const missedSlot = detail.scheduledAt ?? (createdAt - inferredSlot < MAX_LATENESS_MS ? new Date(inferredSlot).toISOString() : null)
+    emit('collection-stale-queued', { ...collectionFields(detail), jobCount: 0,
+      scheduledAt: missedSlot, nextScheduledAt: new Date(boundary).toISOString() })
+    return { run: detail, reason: null }
   }
 
   if (predecessorIdText) {
@@ -330,12 +392,12 @@ export async function runSteamPlayerCountDispatcher(options: {
         try {
           // A queued successor must not resurrect a disabled/cancelled dispatcher.
           if (!(await gate(phaseDeadline))) break
-          const predecessor = dispatcherRun(await request(predecessorId, 'GET', { deadline: phaseDeadline, runEndpoint: true, limit: HANDOFF_JSON_LIMIT }))
+          const predecessor = dispatcherRun(await request(predecessorId, 'GET', { deadline: phaseDeadline, endpoint: 'runs', limit: HANDOFF_JSON_LIMIT }))
           if (predecessor.id !== predecessorId || predecessor.attempt !== predecessorAttempt) break
           if (predecessor.status === 'completed') {
             if (!['success', 'failure'].includes(predecessor.conclusion ?? '')) break
             const proof = await request(`${predecessorId}/attempts/${predecessorAttempt}/jobs?per_page=100`, 'GET', {
-              deadline: phaseDeadline, runEndpoint: true, limit: HANDOFF_JSON_LIMIT,
+              deadline: phaseDeadline, endpoint: 'runs', limit: HANDOFF_JSON_LIMIT,
             })
             if (hasHandoffProof(proof, predecessorId)) { approved = true; break }
           }

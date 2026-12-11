@@ -106,6 +106,8 @@ const errorLabels: Readonly<Record<string, string>> = {
 function failureReason(game: SteamCollectionHistoryGame): string {
   if (game.status === 'collect-failed') {
     if (game.errorCode === 'job') return '取得ジョブ失敗（内訳不明）'
+    if (game.errorCode === 'queue-expired') return '起動待ちのまま期限切れ'
+    if (game.errorCode === 'slot-expired') return '予定枠の期限切れ'
     return game.errorCode && errorLabels[game.errorCode] ? `取得失敗（${errorLabels[game.errorCode]}）` : '取得失敗'
   }
   return game.status === 'save-failed' ? '保存失敗' : '予定枠外に取得'
@@ -200,7 +202,11 @@ export function buildSteamHistoryRows(
     const successCount = games.filter(game => game.state === 'published').length
     const waiting = games.some(game => game.state === 'pending' || game.state === 'untracked')
     const result = successCount === appIds.length ? '取得済み' : waiting ? '確認中' : successCount > 0 ? '一部取得' : '欠測'
-    const reasons: SteamHistoryRow['reasons'][number][] = games.flatMap(({ appId, reason }) => reason ? [{ appId, label: reason }] : [])
+    const reason = games[0]?.reason
+    const reasons: SteamHistoryRow['reasons'][number][] = reason && games.every(game => game.reason === reason)
+      && (reason === '起動待ちのまま期限切れ' || reason === '予定枠の期限切れ')
+      ? [{ label: reason }]
+      : games.flatMap(({ appId, reason }) => reason ? [{ appId, label: reason }] : [])
     const logs: SteamHistoryRow['logs'][number][] = []
     if (dispatch) {
       if (games.some(game => game.state === 'missing')) {

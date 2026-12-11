@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { parseSteamCollectionHistoryDay } from '../src/lib/steamCollectionHistory.ts'
 import { reconcileSteamCollectionDays } from './reconcile-steam-collection-history.ts'
-import type { SteamCollectorEvidence } from './lib/steam-collection-history-evidence.ts'
+import type { SteamCollectorEvidence, SteamDispatchEvidence } from './lib/steam-collection-history-evidence.ts'
 
 const date = '2026-11-06'
 const scheduledAt = `${date}T08:07:00.000Z`
@@ -38,6 +38,21 @@ test('an explicit dispatch failure survives a replay, with unknown and pending k
   assert.equal(findSlot(days, `${date}T08:22:00.000Z`)?.games[0].status, 'unknown')
   assert.equal(findSlot(days, `${date}T08:37:00.000Z`)?.games[0].status, 'pending')
   assert.deepEqual(reconcileSteamCollectionDays(later, { dispatch: [], collections: [] }, [], days), days)
+})
+
+test('a queue expiry marks the old attempt missing and leaves newer attempts eligible for selection', () => {
+  const expiry: SteamDispatchEvidence = { scheduledAt, runId: '9876', attempt: 1, reason: 'stale-queued',
+    collectionRunId: run.runId, collectionAttempt: run.attempt }
+  const queued = { ...run, completed: false }
+  const next = `${date}T08:37:00.000Z`
+  const days = reconcileSteamCollectionDays(later, { dispatch: [expiry], collections: [queued] }, [], [])
+  assert.ok(findSlot(days)?.games.every(game => game.status === 'collect-failed'
+    && game.errorCode === 'queue-expired' && game.runId === run.runId && game.attempt === 1))
+  assert.equal(findSlot(days, next)?.games[0].status, 'pending')
+  const afterLogExpiry = reconcileSteamCollectionDays(later, { dispatch: [], collections: [queued] }, [], days)
+  assert.deepEqual(afterLogExpiry, days)
+  const retry = reconcileSteamCollectionDays(later, { dispatch: [expiry], collections: [{ ...queued, attempt: 2 }] }, [], days)
+  assert.ok(findSlot(retry)?.games.every(game => game.status === 'pending' && game.attempt === 2))
 })
 
 test('a saved retry resolves the publication failure without a duplicate row or loss of evidence', () => {

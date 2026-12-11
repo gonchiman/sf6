@@ -24,6 +24,20 @@ function collectionRun(id: string | number = '200', status = 'completed', create
     updated_at: new Date(createdAt + 30_000).toISOString() }
 }
 
+const queuedSince = start - 45 * 60_000
+const oldCollectionJobsPath = '/actions/runs/200/attempts/1/jobs?per_page=1'
+const oldCollectionSha = 'c'.repeat(40)
+const oldCollectionWorkflowPath = '/contents/.github/workflows/steam-player-count.yml?ref=' + oldCollectionSha
+
+function oldQueuedCollection(status = 'queued') {
+  return { ...collectionRun('200', status, queuedSince + 1000), head_sha: oldCollectionSha,
+    actor: { login: 'github-actions[bot]' } }
+}
+
+function workflowContent(content: string) {
+  return Response.json({ type: 'file', encoding: 'base64', content: Buffer.from(content).toString('base64') })
+}
+
 function proofJobs(id: string | number, conclusion = 'success') {
   return { total_count: 1, jobs: [{ name: 'dispatch', run_id: id, status: 'completed', conclusion,
     steps: [{ name: STEAM_DISPATCH_HANDOFF_PROOF_STEP, status: 'completed', conclusion: 'success' }] }] }
@@ -56,6 +70,9 @@ function fixture(options: { start?: number; request?: (request: RequestRecord) =
     if (request.url.endsWith('/runs?branch=main&per_page=1')) return Response.json({ workflow_runs: state.latest ? [state.latest] : [] })
     if (request.url.endsWith('steam-player-count-dispatch.yml/runs?branch=main&per_page=20')) {
       return Response.json({ workflow_runs: [state.currentRun, ...state.successors] })
+    }
+    if (request.url.endsWith(oldCollectionWorkflowPath)) {
+      return workflowContent('        STEAM_COLLECTION_SCHEDULED_AT: ${{ inputs.scheduled_at }}\n')
     }
     if (request.url.endsWith(`/actions/runs/${state.currentRun.id}`)) return Response.json(state.currentRun)
     if (request.url.endsWith(`/actions/runs/${state.predecessor.id}`)) return Response.json(state.predecessor)
@@ -214,9 +231,119 @@ test('a genuinely unfinished run remains skipped after the bounded recheck', asy
   }
 })
 
+test('a long-queued collection with no jobs releases the next slot and logs the old slot', async () => {
+  const f = fixture({ request: request => request.url.endsWith(oldCollectionJobsPath)
+    ? Response.json({ total_count: 0, jobs: [] }) : undefined })
+  f.state.latest = oldQueuedCollection()
+  const result = await f.run({ durationMs: 60_000 })
+  assert.equal(result.dispatched, 1)
+  assert.equal(result.skipped, 0)
+  assert.equal(result.failed, 0)
+  const requests = f.state.requests
+  const jobs = requests.findIndex(request => request.method === 'GET' && request.url.endsWith(oldCollectionJobsPath))
+  const proof = requests.findIndex(request => request.method === 'GET' && request.url.endsWith(oldCollectionWorkflowPath))
+  const lastList = requests.findLastIndex(request => request.url.endsWith('/runs?branch=main&per_page=1'))
+  const post = requests.indexOf(f.collectorPosts()[0])
+  assert.ok(jobs >= 0 && jobs < proof && proof < lastList && lastList < post)
+  assert.deepEqual(f.collectorPosts().map(request => JSON.parse(String(request.options?.body)).inputs.scheduled_at),
+    [new Date(start).toISOString()])
+  const events = f.state.logs.map(line => JSON.parse(line))
+  const released = events.find(event => event.event === 'collection-stale-queued')
+  assert.equal(released?.runId, '200')
+  assert.equal(released?.runAttempt, 1)
+  assert.equal(released?.jobCount, 0)
+  assert.equal(released?.scheduledAt, new Date(queuedSince).toISOString())
+  assert.equal(released?.nextScheduledAt, new Date(start).toISOString())
+  assert.ok(!events.some(event => event.event === 'slot-skipped'))
+})
+
+test('a recently updated queue and other unfinished statuses still block without querying jobs', async () => {
+  for (const status of ['queued', 'in_progress', 'waiting', 'requested', 'pending']) {
+    const f = fixture()
+    f.state.latest = oldQueuedCollection(status)
+    if (status === 'queued') f.state.latest.updated_at = new Date(start - 29 * 60_000).toISOString()
+    const result = await f.run({ durationMs: 60_000 })
+    assert.equal(result.skipped, 1, status)
+    assert.equal(f.collectorPosts().length, 0, status)
+    assert.ok(!f.state.requests.some(request => request.url.endsWith(oldCollectionJobsPath)), status)
+  }
+})
+
+test('a long-queued collection keeps blocking unless the jobs response proves it has no jobs', async () => {
+  const cases = [
+    { name: 'job present', response: () => Response.json({ total_count: 1, jobs: [{ name: 'collect', status: 'queued' }] }) },
+    { name: 'inconsistent count', response: () => Response.json({ total_count: 0, jobs: [{ name: 'collect', status: 'queued' }] }) },
+    { name: 'missing list', response: () => Response.json({ total_count: 0 }) },
+    { name: 'API unavailable', response: () => new Response('private error', { status: 503 }) },
+  ]
+  for (const { name, response } of cases) {
+    const f = fixture({ request: request => request.url.endsWith(oldCollectionJobsPath) ? response() : undefined })
+    f.state.latest = oldQueuedCollection()
+    await f.run({ durationMs: 60_000 })
+    assert.equal(f.state.requests.filter(request => request.url.endsWith(oldCollectionJobsPath)).length, 1, name)
+    assert.equal(f.collectorPosts().length, 0, name)
+    assert.ok(!f.state.logs.some(line => JSON.parse(line).event === 'collection-stale-queued'), name)
+    assert.ok(f.state.logs.every(line => !line.includes('private error')), name)
+  }
+})
+
+test('a changed long-queued run cannot release the next slot on stale evidence', async () => {
+  for (const change of [
+    { status: 'in_progress' },
+    { run_attempt: 2 },
+    { updated_at: new Date(start - 31 * 60_000).toISOString() },
+    { head_sha: 'd'.repeat(40) },
+    { actor: { login: 'repository-maintainer' } },
+  ]) {
+    const f = fixture()
+    f.state.latest = oldQueuedCollection()
+    f.state.collectionDetail = { ...f.state.latest, ...change }
+    const result = await f.run({ durationMs: 60_000 })
+    assert.equal(result.skipped, 1, JSON.stringify(change))
+    assert.equal(f.collectorPosts().length, 0)
+    assert.ok(!f.state.requests.some(request => request.url.endsWith(oldCollectionJobsPath)))
+  }
+})
+
+test('a legacy workflow without the deadline guard cannot release the next slot', async () => {
+  const f = fixture({ request: request => {
+    if (request.url.endsWith(oldCollectionJobsPath)) return Response.json({ total_count: 0, jobs: [] })
+    if (request.url.endsWith(oldCollectionWorkflowPath)) return workflowContent('      - run: node scripts/collect-steam-player-count.ts --collect-all\n')
+  } })
+  f.state.latest = oldQueuedCollection()
+  await f.run({ durationMs: 60_000 })
+  assert.ok(f.state.requests.some(request => request.url.endsWith(oldCollectionWorkflowPath)))
+  assert.equal(f.collectorPosts().length, 0)
+  assert.ok(!f.state.logs.some(line => JSON.parse(line).event === 'collection-stale-queued'))
+})
+
+test('a manually queued collection requires intervention even when its workflow has a deadline for scheduled runs', async () => {
+  const f = fixture()
+  const manual = { ...oldQueuedCollection(), actor: { login: 'repository-maintainer' } }
+  f.state.latest = manual
+  const result = await f.run({ durationMs: 60_000 })
+  assert.equal(result.skipped, 1)
+  assert.equal(f.collectorPosts().length, 0)
+  assert.ok(!f.state.requests.some(request => request.url.endsWith(oldCollectionWorkflowPath)))
+})
+
+test('a new run created while checking the old queue blocks the current slot', async () => {
+  const newRun = collectionRun('201', 'in_progress', start)
+  const f = fixture({ request: request => {
+    if (request.url.endsWith(oldCollectionJobsPath)) return Response.json({ total_count: 0, jobs: [] })
+    if (request.url.endsWith(oldCollectionWorkflowPath)) f.state.latest = newRun
+  } })
+  f.state.latest = oldQueuedCollection()
+  const result = await f.run({ durationMs: 60_000 })
+  assert.equal(result.skipped, 1)
+  assert.ok(f.state.requests.some(request => request.url.endsWith(oldCollectionWorkflowPath)))
+  assert.equal(f.collectorPosts().length, 0)
+  assert.ok(!f.state.logs.some(line => JSON.parse(line).event === 'collection-stale-queued'))
+})
+
 test('current and future slot runs remain duplicates even when completed', async () => {
   for (const [offset, reason] of [[1000, 'current-slot'], [15 * 60_000, 'future-slot']] as const) {
-    for (const status of ['completed', 'in_progress']) {
+    for (const status of ['completed', 'in_progress', 'queued']) {
       const f = fixture()
       f.state.latest = collectionRun('200', status, start + offset)
       const result = await f.run({ durationMs: 60_000 })

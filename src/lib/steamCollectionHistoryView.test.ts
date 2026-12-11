@@ -70,6 +70,17 @@ test('read failure and grace do not become confirmed gaps', () => {
   assert.deepEqual(buildSteamHistoryRows(bounds, now, 'all', [sf6], [noDiagnostics], []), [])
 })
 
+test('queue and observation expiry are confirmed gaps with separate reasons', () => {
+  const live = day([{ scheduledAt, games: [
+    { appId: sf6, status: 'collect-failed', errorCode: 'queue-expired', runId: '52', attempt: 1 },
+    { appId: tekken, status: 'collect-failed', errorCode: 'slot-expired', runId: '52', attempt: 1 },
+  ] }])
+  const rows = buildSteamHistoryRows(bounds, now, 'all', [sf6, tekken], [{ ...noDiagnostics, live }], [])
+  assert.deepEqual(rows, [{ scheduledAt, result: '欠測', successCount: 0,
+    reasons: [{ appId: sf6, label: '起動待ちのまま期限切れ' }, { appId: tekken, label: '予定枠の期限切れ' }],
+    logs: [{ kind: '取得', runId: '52', attempt: 1 }] }])
+})
+
 test('404 uses the bundled verified day and does not request diagnostics before rollout', async context => {
   const bundledBase = 'https://example.test/data/'
   const archived = day([{ scheduledAt, games: [], dispatch: { runId: '42', attempt: 1, reason: 'failed', httpStatus: 500 } }])

@@ -43,6 +43,8 @@ jobs:
         run: echo "name=steam-player-count-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
       - name: Collect all five current Steam player counts sequentially
         id: collect
+        env:
+          STEAM_COLLECTION_SCHEDULED_AT: ${{ inputs.scheduled_at }}
         run: node scripts/collect-steam-player-count.ts --collect-all --output .local/steam-player-count/output
       - name: Upload validated successes and per-game failure states
         id: upload

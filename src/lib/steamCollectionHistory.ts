@@ -6,7 +6,7 @@ export const STEAM_COLLECTION_HISTORY_BASE_URL =
   'https://raw.githubusercontent.com/gonchiman/sf6/refs/heads/codex/steam-player-count-history/collection-history/'
 export const STEAM_COLLECTION_HISTORY_GRACE_MS = 20 * 60_000
 export const STEAM_COLLECTION_SCHEDULE_OFFSET_MS = 7 * 60_000
-export const STEAM_COLLECTION_ERROR_CODES = ['runner', 'arguments', 'http', 'backoff', 'response', 'network', 'output'] as const
+export const STEAM_COLLECTION_ERROR_CODES = ['runner', 'arguments', 'http', 'backoff', 'response', 'network', 'output', 'slot-expired'] as const
 
 export type SteamCollectionHistoryDispatch = {
   runId: string
@@ -78,7 +78,8 @@ function parseGame(value: unknown, scheduledAt: string): SteamCollectionHistoryG
     || (input.status === 'published' && (!isRun(input.runId, input.attempt) || !isTimestamp(input.observedAt)
       || steamCollectionScheduleForObservation(Date.parse(input.observedAt)) !== Date.parse(scheduledAt)))
     || (input.errorCode !== undefined && (input.status !== 'collect-failed'
-      || (input.errorCode !== 'job' && !STEAM_COLLECTION_ERROR_CODES.some(code => code === input.errorCode))))) invalid()
+      || (input.errorCode !== 'job' && input.errorCode !== 'queue-expired'
+        && !STEAM_COLLECTION_ERROR_CODES.some(code => code === input.errorCode))))) invalid()
   return input as SteamCollectionHistoryGame
 }
 

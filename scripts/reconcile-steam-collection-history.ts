@@ -18,6 +18,7 @@ const LOOKBACK_MS = 24 * 60 * 60_000
 
 type Observation = SteamPlayerCountObservation & { appId: SteamPlayerCountAppId }
 type Evidence = { dispatch: SteamDispatchEvidence[]; collections: SteamCollectorEvidence[] }
+type CollectionIdentity = Pick<SteamCollectorEvidence, 'runId' | 'attempt'>
 
 function slotForCollection(run: SteamCollectorEvidence): string | undefined {
   if (run.scheduledAt !== undefined) return isSteamCollectionScheduledAt(run.scheduledAt) ? run.scheduledAt : undefined
@@ -28,7 +29,8 @@ function slotForCollection(run: SteamCollectorEvidence): string | undefined {
 }
 
 function collectionResult(appId: SteamPlayerCountAppId, scheduledAt: string, runs: SteamCollectorEvidence[],
-  observations: Observation[], previous: SteamCollectionHistoryGame | undefined, checkedAt: string): SteamCollectionHistoryGame {
+  observations: Observation[], previous: SteamCollectionHistoryGame | undefined, checkedAt: string,
+  expiredQueue?: CollectionIdentity): SteamCollectionHistoryGame {
   if (previous?.status === 'published') return previous
   const inSlot = (observedAt: string) => observedAt >= scheduledAt && observedAt <= checkedAt
     && steamCollectionScheduleForObservation(Date.parse(observedAt)) === Date.parse(scheduledAt)
@@ -39,10 +41,14 @@ function collectionResult(appId: SteamPlayerCountAppId, scheduledAt: string, run
     return { appId, status: 'published', runId: published.runId, attempt: published.runAttempt, observedAt: published.observedAt }
   }
   const run = runs.find(run => run.scheduledAt === scheduledAt)
-  if (!run) return previous && previous.status !== 'pending' ? previous : { appId, status: 'unknown' }
+  const expired = expiredQueue && { appId, ...expiredQueue, status: 'collect-failed' as const, errorCode: 'queue-expired' }
+  if (!run) return expired ?? (previous && previous.status !== 'pending' ? previous : { appId, status: 'unknown' })
   const identity = { appId, runId: run.runId, attempt: run.attempt }
   const game = run.games.find(result => result.appId === appId)
-  if (!run.completed) return { ...identity, status: 'pending' }
+  const matchingExpiry = expired?.runId === run.runId && expired.attempt === run.attempt ? expired : undefined
+  const previousExpiry = previous?.errorCode === 'queue-expired' && previous.runId === run.runId
+    && previous.attempt === run.attempt ? previous : undefined
+  if (!run.completed) return matchingExpiry ?? previousExpiry ?? { ...identity, status: 'pending' }
   if (game?.status === 'failed') {
     const errorCode = STEAM_COLLECTION_ERROR_CODES.find(code => code === game.errorCode)
     return { ...identity, status: 'collect-failed', ...(errorCode ? { errorCode } : {}) }
@@ -55,9 +61,10 @@ function collectionResult(appId: SteamPlayerCountAppId, scheduledAt: string, run
   if (run.saveFailed && (game?.status === 'succeeded' || !run.collectFailed)) {
     return { ...identity, status: 'save-failed', ...(observedAt && inSlot(observedAt) ? { observedAt } : {}) }
   }
-  if (previous && ['collect-failed', 'save-failed'].includes(previous.status) && previous.runId === run.runId) return previous
+  if (previous && ['collect-failed', 'save-failed'].includes(previous.status) && previous.runId === run.runId
+    && (previous.errorCode !== 'queue-expired' || previous.attempt === run.attempt)) return previous
   if (run.collectFailed && !game) return { ...identity, status: 'collect-failed', errorCode: 'job' }
-  return { ...identity, status: 'unknown' }
+  return matchingExpiry ?? { ...identity, status: 'unknown' }
 }
 
 export function reconcileSteamCollectionDays(now: Date, evidence: Evidence, observations: Observation[],
@@ -74,9 +81,17 @@ export function reconcileSteamCollectionDays(now: Date, evidence: Evidence, obse
     runs.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.attempt - a.attempt)
   }
   const dispatches = new Map<string, SteamCollectionHistoryDispatch>()
+  const expiredQueues = new Map<string, CollectionIdentity>()
   for (const { scheduledAt, ...dispatch } of evidence.dispatch) {
+    if (!isSteamCollectionScheduledAt(scheduledAt)) continue
+    if (dispatch.reason === 'stale-queued') {
+      if (!expiredQueues.has(scheduledAt)) {
+        expiredQueues.set(scheduledAt, { runId: dispatch.collectionRunId, attempt: dispatch.collectionAttempt })
+      }
+      continue
+    }
     const earlier = dispatches.get(scheduledAt)
-    if (isSteamCollectionScheduledAt(scheduledAt) && (!earlier || (earlier.reason === 'skipped' && dispatch.reason === 'failed'))) {
+    if (!earlier || (earlier.reason === 'skipped' && dispatch.reason === 'failed')) {
       dispatches.set(scheduledAt, dispatch)
     }
   }
@@ -92,11 +107,12 @@ export function reconcileSteamCollectionDays(now: Date, evidence: Evidence, obse
     const dispatch = dispatches.get(scheduledAt) ?? previous?.dispatch
     const games = STEAM_PLAYER_COUNT_GAMES.map(({ appId }) => {
       const prior = previous?.games.find(game => game.appId === appId)
-      const result = collectionResult(appId, scheduledAt, runs, observations, prior, checkedAt)
+      const result = collectionResult(appId, scheduledAt, runs, observations, prior, checkedAt, expiredQueues.get(scheduledAt))
       return result.status === 'unknown' && !result.runId && !dispatch && time + STEAM_COLLECTION_HISTORY_GRACE_MS > now.getTime()
         ? { appId, status: 'pending' as const } : result
     })
-    const dispatched = runs.some(run => run.scheduledAt === scheduledAt) || games.some(game => game.status === 'published')
+    const dispatched = games.some(game => game.status === 'published' || game.errorCode === 'queue-expired')
+      || runs.some(run => run.scheduledAt === scheduledAt)
     slots.set(scheduledAt, { scheduledAt, games, ...(!dispatched && dispatch ? { dispatch } : {}) })
     slotsByDay.set(date, slots)
   }

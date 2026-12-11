@@ -19,9 +19,10 @@ export type SteamDispatchEvidence = {
   scheduledAt: string
   runId: string
   attempt: number
-  reason: 'failed' | 'skipped'
-  httpStatus?: number
-}
+} & (
+  { reason: 'failed' | 'skipped'; httpStatus?: number }
+  | { reason: 'stale-queued'; collectionRunId: string; collectionAttempt: number }
+)
 
 type GameEvidence = {
   appId: number
@@ -128,11 +129,17 @@ function logRecords(log: string, job: string, step: string): Record<string, unkn
 function dispatcherLog(log: string, run: Run, cutoff: number, now: number): SteamDispatchEvidence[] {
   const results: SteamDispatchEvidence[] = []
   for (const row of logRecords(log, 'dispatch', 'Dispatch current observations and reserve the successor')) {
+    const scheduledAt = row.scheduledAt
+    if (!isSteamCollectionScheduledAt(scheduledAt) || Date.parse(scheduledAt) < cutoff || Date.parse(scheduledAt) > now) continue
+    if (row.event === 'collection-stale-queued' && row.runStatus === 'queued' && row.jobCount === 0
+      && typeof row.runId === 'string' && /^[1-9]\d{0,19}$/.test(row.runId) && positive(row.runAttempt)) {
+      results.push({ scheduledAt, runId: run.id, attempt: run.attempt, reason: 'stale-queued',
+        collectionRunId: row.runId, collectionAttempt: row.runAttempt })
+      continue
+    }
     if (row.event !== 'slot-failed' && row.event !== 'slot-skipped') continue
     // current-slot is the positive evidence of deduplication, not a missing dispatch.
     if (row.event === 'slot-skipped' && row.reason === 'current-slot') continue
-    const scheduledAt = row.scheduledAt
-    if (!isSteamCollectionScheduledAt(scheduledAt) || Date.parse(scheduledAt) < cutoff || Date.parse(scheduledAt) > now) continue
     results.push({
       scheduledAt, runId: run.id, attempt: run.attempt,
       reason: row.event === 'slot-failed' ? 'failed' : 'skipped',
