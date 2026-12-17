@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-16",
-  "checkedAt": "2026-12-16T21:44:20.179Z",
+  "checkedAt": "2026-12-17T02:24:28.042Z",
   "slots": [
     {
       "scheduledAt": "2026-12-16T00:07:00.000Z",
@@ -3480,6 +3480,366 @@
           "runId": "49910982536",
           "attempt": 1,
           "observedAt": "2026-12-16T21:37:13.577Z"
+        }
+      ]
+    },
+    {
+      "scheduledAt": "2026-12-16T21:52:00.000Z",
+      "games": [
+        {
+          "appId": 1364780,
+          "status": "published",
+          "runId": "49913932445",
+          "attempt": 1,
+          "observedAt": "2026-12-16T21:52:17.741Z"
+        },
+        {
+          "appId": 1778820,
+          "status": "published",
+          "runId": "49913932445",
+          "attempt": 1,
+          "observedAt": "2026-12-16T21:52:17.805Z"
+        },
+        {
+          "appId": 1384160,
+          "status": "published",
+          "runId": "49913932445",
+          "attempt": 1,
+          "observedAt": "2026-12-16T21:52:17.866Z"
+        },
+        {
+          "appId": 2157560,
+          "status": "published",
+          "runId": "49913932445",
+          "attempt": 1,
+          "observedAt": "2026-12-16T21:52:17.969Z"
+        },
+        {
+          "appId": 1498570,
+          "status": "published",
+          "runId": "49913932445",
+          "attempt": 1,
+          "observedAt": "2026-12-16T21:52:18.038Z"
+        }
+      ]
+    },
+    {
+      "scheduledAt": "2026-12-16T22:07:00.000Z",
+      "games": [
+        {
+          "appId": 1364780,
+          "status": "published",
+          "runId": "49916858974",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:07:14.477Z"
+        },
+        {
+          "appId": 1778820,
+          "status": "published",
+          "runId": "49916858974",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:07:14.541Z"
+        },
+        {
+          "appId": 1384160,
+          "status": "published",
+          "runId": "49916858974",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:07:14.581Z"
+        },
+        {
+          "appId": 2157560,
+          "status": "published",
+          "runId": "49916858974",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:07:14.636Z"
+        },
+        {
+          "appId": 1498570,
+          "status": "published",
+          "runId": "49916858974",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:07:14.698Z"
+        }
+      ]
+    },
+    {
+      "scheduledAt": "2026-12-16T22:22:00.000Z",
+      "games": [
+        {
+          "appId": 1364780,
+          "status": "published",
+          "runId": "49919808790",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:22:11.796Z"
+        },
+        {
+          "appId": 1778820,
+          "status": "published",
+          "runId": "49919808790",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:22:11.899Z"
+        },
+        {
+          "appId": 1384160,
+          "status": "published",
+          "runId": "49919808790",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:22:11.954Z"
+        },
+        {
+          "appId": 2157560,
+          "status": "published",
+          "runId": "49919808790",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:22:11.984Z"
+        },
+        {
+          "appId": 1498570,
+          "status": "published",
+          "runId": "49919808790",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:22:12.041Z"
+        }
+      ]
+    },
+    {
+      "scheduledAt": "2026-12-16T22:37:00.000Z",
+      "games": [
+        {
+          "appId": 1364780,
+          "status": "published",
+          "runId": "49922641503",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:37:11.291Z"
+        },
+        {
+          "appId": 1778820,
+          "status": "published",
+          "runId": "49922641503",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:37:11.374Z"
+        },
+        {
+          "appId": 1384160,
+          "status": "published",
+          "runId": "49922641503",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:37:11.401Z"
+        },
+        {
+          "appId": 2157560,
+          "status": "published",
+          "runId": "49922641503",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:37:11.428Z"
+        },
+        {
+          "appId": 1498570,
+          "status": "published",
+          "runId": "49922641503",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:37:11.474Z"
+        }
+      ]
+    },
+    {
+      "scheduledAt": "2026-12-16T22:52:00.000Z",
+      "games": [
+        {
+          "appId": 1364780,
+          "status": "published",
+          "runId": "49925367467",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:52:17.028Z"
+        },
+        {
+          "appId": 1778820,
+          "status": "published",
+          "runId": "49925367467",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:52:17.091Z"
+        },
+        {
+          "appId": 1384160,
+          "status": "published",
+          "runId": "49925367467",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:52:17.152Z"
+        },
+        {
+          "appId": 2157560,
+          "status": "published",
+          "runId": "49925367467",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:52:17.215Z"
+        },
+        {
+          "appId": 1498570,
+          "status": "published",
+          "runId": "49925367467",
+          "attempt": 1,
+          "observedAt": "2026-12-16T22:52:17.265Z"
+        }
+      ]
+    },
+    {
+      "scheduledAt": "2026-12-16T23:07:00.000Z",
+      "games": [
+        {
+          "appId": 1364780,
+          "status": "published",
+          "runId": "49928066556",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:07:11.810Z"
+        },
+        {
+          "appId": 1778820,
+          "status": "published",
+          "runId": "49928066556",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:07:11.831Z"
+        },
+        {
+          "appId": 1384160,
+          "status": "published",
+          "runId": "49928066556",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:07:11.844Z"
+        },
+        {
+          "appId": 2157560,
+          "status": "published",
+          "runId": "49928066556",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:07:11.873Z"
+        },
+        {
+          "appId": 1498570,
+          "status": "published",
+          "runId": "49928066556",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:07:11.900Z"
+        }
+      ]
+    },
+    {
+      "scheduledAt": "2026-12-16T23:22:00.000Z",
+      "games": [
+        {
+          "appId": 1364780,
+          "status": "published",
+          "runId": "49930736804",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:22:11.064Z"
+        },
+        {
+          "appId": 1778820,
+          "status": "published",
+          "runId": "49930736804",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:22:11.080Z"
+        },
+        {
+          "appId": 1384160,
+          "status": "published",
+          "runId": "49930736804",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:22:11.092Z"
+        },
+        {
+          "appId": 2157560,
+          "status": "published",
+          "runId": "49930736804",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:22:11.117Z"
+        },
+        {
+          "appId": 1498570,
+          "status": "published",
+          "runId": "49930736804",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:22:11.180Z"
+        }
+      ]
+    },
+    {
+      "scheduledAt": "2026-12-16T23:37:00.000Z",
+      "games": [
+        {
+          "appId": 1364780,
+          "status": "published",
+          "runId": "49933300490",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:37:10.940Z"
+        },
+        {
+          "appId": 1778820,
+          "status": "published",
+          "runId": "49933300490",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:37:10.976Z"
+        },
+        {
+          "appId": 1384160,
+          "status": "published",
+          "runId": "49933300490",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:37:11.129Z"
+        },
+        {
+          "appId": 2157560,
+          "status": "published",
+          "runId": "49933300490",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:37:11.163Z"
+        },
+        {
+          "appId": 1498570,
+          "status": "published",
+          "runId": "49933300490",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:37:11.206Z"
+        }
+      ]
+    },
+    {
+      "scheduledAt": "2026-12-16T23:52:00.000Z",
+      "games": [
+        {
+          "appId": 1364780,
+          "status": "published",
+          "runId": "49935748484",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:52:33.842Z"
+        },
+        {
+          "appId": 1778820,
+          "status": "published",
+          "runId": "49935748484",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:52:33.893Z"
+        },
+        {
+          "appId": 1384160,
+          "status": "published",
+          "runId": "49935748484",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:52:33.942Z"
+        },
+        {
+          "appId": 2157560,
+          "status": "published",
+          "runId": "49935748484",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:52:33.996Z"
+        },
+        {
+          "appId": 1498570,
+          "status": "published",
+          "runId": "49935748484",
+          "attempt": 1,
+          "observedAt": "2026-12-16T23:52:34.054Z"
         }
       ]
     }
