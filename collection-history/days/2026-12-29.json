@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2026-12-29",
-  "checkedAt": "2026-12-29T23:38:13.153Z",
+  "checkedAt": "2026-12-30T06:25:46.686Z",
   "slots": [
     {
       "scheduledAt": "2026-12-29T00:07:00.000Z",
@@ -3790,6 +3790,46 @@
           "runId": "52638270574",
           "attempt": 1,
           "observedAt": "2026-12-29T23:37:16.106Z"
+        }
+      ]
+    },
+    {
+      "scheduledAt": "2026-12-29T23:52:00.000Z",
+      "games": [
+        {
+          "appId": 1364780,
+          "status": "published",
+          "runId": "52640503479",
+          "attempt": 1,
+          "observedAt": "2026-12-29T23:52:13.997Z"
+        },
+        {
+          "appId": 1778820,
+          "status": "published",
+          "runId": "52640503479",
+          "attempt": 1,
+          "observedAt": "2026-12-29T23:52:14.036Z"
+        },
+        {
+          "appId": 1384160,
+          "status": "published",
+          "runId": "52640503479",
+          "attempt": 1,
+          "observedAt": "2026-12-29T23:52:14.068Z"
+        },
+        {
+          "appId": 2157560,
+          "status": "published",
+          "runId": "52640503479",
+          "attempt": 1,
+          "observedAt": "2026-12-29T23:52:14.103Z"
+        },
+        {
+          "appId": 1498570,
+          "status": "published",
+          "runId": "52640503479",
+          "attempt": 1,
+          "observedAt": "2026-12-29T23:52:14.166Z"
         }
       ]
     }
