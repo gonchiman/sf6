@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "appId": 1364780,
   "sourceUrl": "https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=1364780",
-  "generatedAt": "2027-01-01T06:07:28.539Z",
+  "generatedAt": "2027-01-01T06:22:30.196Z",
   "days": [
     {
       "date": "2026-10-31",
@@ -479,10 +479,10 @@
     {
       "date": "2027-01-01",
       "path": "days/2027-01-01.json",
-      "sha256": "fc4c4c37e2009e30b65757f4b226815eb38a4ba6460fdf1a20294eb0fddeb59f",
-      "observationCount": 25,
+      "sha256": "0eefe063b52d6572be56d93b1342e8c2eac517512ffe5fbf9ffb188b24a1dec6",
+      "observationCount": 26,
       "firstObservedAt": "2027-01-01T00:07:25.378Z",
-      "lastObservedAt": "2027-01-01T06:07:13.649Z"
+      "lastObservedAt": "2027-01-01T06:22:10.935Z"
     }
   ]
 }
