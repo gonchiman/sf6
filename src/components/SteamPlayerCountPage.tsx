@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { timestampLabel } from '../lib/dateTime'
-import { STEAM_PLAYER_COUNT_PAGE_TITLE } from '../lib/navigation'
+import { ARCHIVE, HOME, STEAM_PLAYER_COUNT_PAGE_TITLE } from '../lib/navigation'
 import {
   buildSteamPlayerCountHourlyComparison, filterSteamPlayerCountObservations, resolveSteamPlayerCountTimeWindow,
 } from '../lib/steamPlayerCount'
@@ -71,7 +71,8 @@ export function SteamPlayerCountPage({ initialAppIds = [DEFAULT_STEAM_PLAYER_COU
   const staleLabels = publications.filter(item => item.stale).map(item => steamPlayerCountGameLabel(item.entry.game.appId)).join('・')
   const failedLabels = state.failedAppIds.map(steamPlayerCountGameLabel).join('・')
   const tabs = game ? SINGLE_TABS : COMPARISON_TABS
-  const outputLocation = [STEAM_PLAYER_COUNT_PAGE_TITLE, tabs.find(([id]) => id === tab)?.[1] ?? tabs[0][1],
+  const pageLocation = [HOME.label, ARCHIVE.label, STEAM_PLAYER_COUNT_PAGE_TITLE]
+  const outputLocation = [...pageLocation, tabs.find(([id]) => id === tab)?.[1] ?? tabs[0][1],
     ...(state.status === 'ready' && tab === 'hourly' ? steamHourlyLocationSegments(hourlyView, game ? undefined : scale)
       : state.status === 'ready' && tab === 'summary' ? [STEAM_COMPARISON_METRICS.find(([id]) => id === metric)![1]] : [])]
 
@@ -84,7 +85,7 @@ export function SteamPlayerCountPage({ initialAppIds = [DEFAULT_STEAM_PLAYER_COU
   return <section className="steam-player-count-page" aria-label={STEAM_PLAYER_COUNT_PAGE_TITLE} data-steam-app-id={game?.appId}
     style={game ? { '--steam-player-count-series': steamPlayerCountGameStyle(game.appId).color } as CSSProperties : undefined}>
     <StatisticsPanel id="steam-player-count-conditions" title={CONDITIONS_TITLE} headerContent={
-      <ElementLocationCopyButton segments={[STEAM_PLAYER_COUNT_PAGE_TITLE, CONDITIONS_TITLE]} />}>
+      <ElementLocationCopyButton segments={[...pageLocation, CONDITIONS_TITLE]} />}>
       <SteamPlayerCountFilters dayType={dayType} onDayTypeChange={setDayType} selection={selection}
         onSelectionChange={setSelection} range={state.range} now={state.now}>
         <SteamPlayerCountGamePicker appIds={appIds} onChange={changeGames} />

@@ -31,3 +31,12 @@
 @media (max-width: 760px), (pointer: coarse) {
   .output-icon-button { width: 44px; height: 44px; }
 }
+
+.element-location-copy-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

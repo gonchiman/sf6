@@ -1,8 +1,9 @@
+import { JourneyIcon } from './JourneyIcon'
 import { useEffect, useRef } from 'react'
-import { APP_NAV_ITEMS, HOME_HREF, type NavigationPage } from '../lib/navigation'
+import { APP_NAV_ITEMS, APP_TITLE, HOME, type MenuPage } from '../lib/navigation'
 
 type AppSidebarProps = {
-  activePage: NavigationPage
+  activePage: MenuPage
   open: boolean
   onClose: () => void
 }
@@ -50,11 +51,11 @@ export function AppSidebar({ activePage, open, onClose }: AppSidebarProps) {
         aria-label="メインナビゲーション"
       >
         <div className="sidebar-header">
-          <a className="site-brand" href={HOME_HREF} onClick={onClose} aria-label="スト6 バランス分析 ホーム">
+          <a className="site-brand" href={HOME.href} onClick={onClose} aria-label={`${APP_TITLE} ホーム`}>
             <span className="brand-mark" aria-hidden="true">6</span>
             <span className="brand-copy">
               <span className="eyebrow">STREET FIGHTER 6</span>
-              <span className="brand-title">バランス分析</span>
+              <span className="brand-title">{APP_TITLE}</span>
             </span>
           </a>
           <button ref={closeButtonRef} className="sidebar-close" type="button" onClick={onClose} aria-label="メニューを閉じる">
@@ -63,15 +64,16 @@ export function AppSidebar({ activePage, open, onClose }: AppSidebarProps) {
         </div>
 
         <nav className="sidebar-nav" aria-label="メインページ">
-          {APP_NAV_ITEMS.map((item, index) => (
+          {APP_NAV_ITEMS.map(item => (
             <a
               key={item.id}
+              data-page={item.id}
               className={`sidebar-nav-link ${item.id === activePage ? 'active' : ''}`}
               href={item.href}
               aria-current={item.id === activePage ? 'page' : undefined}
               onClick={onClose}
             >
-              <span className="sidebar-nav-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+              <JourneyIcon page={item.id} />
               <span className="sidebar-nav-title">{item.label}</span>
             </a>
           ))}

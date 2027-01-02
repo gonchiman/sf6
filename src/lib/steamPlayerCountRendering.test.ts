@@ -50,7 +50,7 @@ test('hourly comparison, the selection-specific second result and collection his
     const html = renderToStaticMarkup(createElement(Page, { initialAppIds }))
     const tabs = [...html.matchAll(/<button\b([^>]*\brole="tab"[^>]*)>([^<]+)<\/button>/g)]
     assert.deepEqual(tabs.map(match => match[2]), ['時間帯比較', count === 1 ? '観測推移' : '期間比較', '取得履歴'])
-    assert.ok(html.includes('Steam同時接続数 / 時間帯比較の場所をコピー"'))
+    assert.ok(html.includes('ホーム / 保管庫 / Steam同時接続数 / 時間帯比較の場所をコピー"'))
     for (const [index, tab] of tabs.entries()) {
       assert.ok(tab[1].includes(`aria-selected="${index === 0}"`))
       const controls = tab[1].match(/aria-controls="([^"]+)"/)?.[1]

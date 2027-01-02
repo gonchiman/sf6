@@ -44,7 +44,7 @@ export function ElementLocationCopyButton({ segments }: { segments: readonly str
         </svg>
       </span>
     </button>
-    <span className="win-rates-visually-hidden" role="status" aria-live="polite">
+    <span className="element-location-copy-status" role="status" aria-live="polite">
       {result === 'copied' && `${location}の場所をコピーしました。`}
       {result === 'failed' && `${location}の場所をコピーできませんでした。`}
     </span>

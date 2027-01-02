@@ -10,7 +10,7 @@
 
 | 参照先 | 役割と現在の状態 |
 | --- | --- |
-| [ルート定義](../../src/lib/routes.ts)、[ナビゲーション](../../src/lib/navigation.ts)、[App.tsx](../../src/App.tsx) | 実装済みのページ登録先。現在はナビゲーションの表示名とApp側のタイトル指定が別にある。 |
+| [ルート定義](../../src/lib/routes.ts)、[ナビゲーション](../../src/lib/navigation.ts)、[App.tsx](../../src/App.tsx) | 実装済みのページ登録先。メニューと保管庫の表示名・ページ名・URLはナビゲーションにまとめる。旧ページの表示は[保管庫の各ページ](../../src/components/ArchivedPage.tsx)が担当する。 |
 | [AppShell](../../src/components/AppShell.tsx)、[navigation.css](../../src/navigation.css) | 実装済みの共通メニュー・ページ見出し・画面幅への対応。本文側で同じページ見出しを追加しない。 |
 | [ContentTabs](../../src/components/ContentTabs.tsx) | 実装済みの結果タブ。選択状態、タブとパネルの関連付け、矢印キー・Home・Endの操作を再利用する。 |
 | [StatisticsPanel](../../src/components/StatisticsPanel.tsx) | 実装済みのセクション見出しと`headerContent`。個別の設定セクションや既存パネルに操作を置く場合の候補。 |
@@ -106,7 +106,7 @@
 
 Steamページの「表示条件」と結果タブが場所コピーの適用箇所。設定・タブの表示名を[共通ボタン](../../src/components/ElementLocationCopyButton.tsx)の `segments` に渡す。時間帯比較では[表示形式の定義](../../src/components/SteamPlayerCountViewControls.tsx)を末尾に加える。
 
-[見出し帯とタブの構成例](examples/heading-bands.md)は設計用のひな形。SF6では、ラボ階層・パンくず、多段タブ帯、一覧の右サイドバー、初期値管理画面、共通のPNG保存・出力画面は未導入。現在の[プレイヤー一覧](../../src/components/LegendPlayersPage.tsx)には表の上に検索欄がある。新設・移行する部分から標準を適用する。
+[見出し帯とタブの構成例](examples/heading-bands.md)は設計用のひな形。ホーム配下の各ページと保管庫のパンくずは[共通シェル](../../src/components/AppShell.tsx)に実装済み。ラボ階層、多段タブ帯、一覧の右サイドバー、初期値管理画面、共通のPNG保存・出力画面は未導入。現在の[プレイヤー一覧](../../src/components/LegendPlayersPage.tsx)には表の上に検索欄がある。新設・移行する部分から標準を適用する。
 
 見本を追加する場合は実装した画面から作成し、`examples/`に対象ルート・選択状態・画面サイズ・表示倍率・更新手順とともに保存する。見本の数値やタブ数は固定仕様にしない。
 
