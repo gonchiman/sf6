@@ -1,7 +1,13 @@
+import { parseBattleFile, type BattleFighter, type BattleMatch } from './mrBattleLog.ts'
+import type { MrStore, MrTarget } from './mrHistoryFile.ts'
+
 export type MrProgressSeries = {
   unit: 'MR' | 'LP'
+  characterName?: string
   /** The first value is the rating before firstMatch, followed by one value per match. */
   values: readonly number[]
+  /** One detail per match, beginning at values[0]. Manually appended ratings can have no detail. */
+  battles?: readonly BattleMatch[]
   firstMatch: number
   isSample: boolean
 }
@@ -9,14 +15,59 @@ export type MrProgressSeries = {
 export const recentMatchCounts = [10, 100, 500] as const
 export type MatchRange = 'all' | typeof recentMatchCounts[number] | { first: number; last: number }
 export const matchNumber = new Intl.NumberFormat('ja-JP').format
-export type MrHistory = Pick<MrProgressSeries, 'values' | 'isSample'>
+export type MrHistory = Pick<MrProgressSeries, 'values' | 'isSample' | 'battles'> & { battleError?: string }
+
+export async function savedMrHistory(values: readonly number[], store: MrStore, target?: MrTarget): Promise<MrHistory> {
+  const history = { values, isSample: false }
+  if (!target || !store.readBattles) return history
+  try {
+    const content = await store.readBattles()
+    if (content === null) return history
+    const { matches } = parseBattleFile(content, target)
+    // MR can repeat. Only accept the entire log at its original positions, never guess an offset.
+    if (matches.some((m, i) => m.player.mr !== values[i] || m.mrAfter !== values[i + 1])) {
+      return { ...history, battleError: '対戦履歴とMR記録が一致しないため、MRのみ表示しています。' }
+    }
+    return { ...history, battles: matches }
+  } catch {
+    return { ...history, battleError: '対戦履歴を読み込めなかったため、MRのみ表示しています。' }
+  }
+}
 
 export function mrMatchRangeLabel(first: number, last: number) {
   return first === last ? `${matchNumber(last)}戦目` : `${matchNumber(first)}〜${matchNumber(last)}戦目`
 }
 
 export const mrMatchColumns = ['試合', '試合前MR', '試合後MR', '増減（MR）'] as const
-export type MrMatchRow = { match: number; before: number; after: number; change: number }
+export type MrMatchRow = { match: number; before: number; after: number; change: number; battle?: BattleMatch }
+
+export function mrBattlePeriod(battles: readonly BattleMatch[]) {
+  if (!battles.length) return ''
+  const date = (match: BattleMatch) => match.playedAt.slice(0, 10).replaceAll('-', '/')
+  const first = date(battles[0]), last = date(battles.at(-1)!)
+  return (first === last ? first : first + '〜' + last) + '（日本時間）'
+}
+
+export function mrBattleHeaders(characterName: string) {
+  return {
+    base: ['試合', '対戦日時', '勝敗'],
+    opponent: '対戦相手', rating: characterName + 'のMR',
+    columns: ['キャラ', '操作', '試合前MR', '試合前', '試合後', '増減'],
+  }
+}
+
+export const mrControlLabel = (control: BattleFighter['control']) => control === 'classic' ? 'クラシック' : 'モダン'
+const resultLabels = { win: '勝', loss: '負', draw: '引分' }
+
+export function mrBattleCells(row: MrMatchRow): string[] {
+  const [match, ...ratings] = mrMatchCells(row)
+  const b = row.battle
+  if (!b) return [match, '未取得', '—', '—', '—', '—', ...ratings]
+  // The validated timestamp is always in JST, independent of the browser timezone.
+  const played = b.playedAt.slice(5, 16).replace('-', '/').replace('T', ' ')
+  return [match, played, resultLabels[b.result], b.opponent.character,
+    mrControlLabel(b.opponent.control), matchNumber(b.opponent.mr), ...ratings]
+}
 
 export function mrChangeColor(change: number) {
   return change > 0 ? '#14684e' : change < 0 ? '#af404a' : '#222'
@@ -28,7 +79,7 @@ export function mrMatchCells({ match, before, after, change }: MrMatchRow) {
 }
 
 /** Count pages back from the last match, so the newest ten always stay together. */
-export function mrMatchPage({ firstMatch, values }: MrProgressSeries, requestedPage?: number) {
+export function mrMatchPage({ firstMatch, values, battles }: MrProgressSeries, requestedPage?: number) {
   const size = 10
   const count = values.length - 1
   const pages = Math.ceil(count / size)
@@ -37,7 +88,8 @@ export function mrMatchPage({ firstMatch, values }: MrProgressSeries, requestedP
   const rows: MrMatchRow[] = []
   for (let i = Math.max(0, end - size); i < end; i++) {
     const before = values[i], after = values[i + 1]
-    rows.push({ match: firstMatch + i, before, after, change: after - before })
+    const battle = battles?.[i]
+    rows.push({ match: firstMatch + i, before, after, change: after - before, ...(battle && { battle }) })
   }
   return { rows, page, pages }
 }
@@ -96,6 +148,7 @@ export function selectMrSeries(history: MrHistory, range: MatchRange): MrProgres
   return {
     unit: 'MR',
     values: history.values.slice(first - 1, last + 1),
+    ...(history.battles && { battles: history.battles.slice(first - 1, last) }),
     firstMatch: first,
     isSample: history.isSample,
   }

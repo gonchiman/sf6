@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 import { mrMatchPage, sampleMrHistory, selectMrSeries } from './mrProgress.ts'
+import type { BattleMatch } from './mrBattleLog.ts'
 import { tableImageLayout } from './tableImageLayout.ts'
 import { pngDimensions } from './saveChartPng.ts'
 
@@ -56,6 +58,19 @@ test('MR推移は設定と単一の出力を並べ、画面と保存画像で同
 
   const { MrProgressTable } = await server.ssrLoadModule('/src/components/MrProgressTable.tsx')
   const { MrProgressExport } = await server.ssrLoadModule('/src/components/MrProgressExport.tsx')
+  const ryu = { ...selectMrSeries(saved, 'all'), characterName: 'リュウ' }
+  const ryuPage = mrMatchPage(ryu)
+  for (const rows of [undefined, ryuPage.rows]) {
+    const output = renderToStaticMarkup(createElement(MrProgressExport, { series: ryu, rows }))
+    assert.match(output, /リュウのMR推移/)
+    assert.doesNotMatch(output, /ケン|架空データ/)
+  }
+  const ryuTable = renderToStaticMarkup(createElement(MrProgressTable, { ...ryuPage, characterName: 'リュウ', onPage() {} }))
+  assert.match(ryuTable, /リュウの試合ごとのMR/)
+  const player = { playerId: '1234567890', character: 'ryu' }
+  const input = renderInput(saved, { player, saved, save() {} })
+  assert.match(input, /リュウのMRを入力.*1234567890.*追加して保存/s)
+  assert.doesNotMatch(input, /ケン|架空データ/)
   const page = mrMatchPage(series)
   const table = renderToStaticMarkup(createElement(MrProgressTable, { ...page, onPage: () => {} }))
   const image = renderToStaticMarkup(createElement(MrProgressExport, { series, rows: page.rows }))
@@ -71,11 +86,56 @@ test('MR推移は設定と単一の出力を並べ、画面と保存画像で同
   const single = renderToStaticMarkup(createElement(MrProgressExport, { series: one, rows: mrMatchPage(one).rows }))
   assert.match(single, /viewBox="0 0 960 180"/)
   assert.doesNotMatch(single, /架空データ|<polyline/)
+
+  await t.test('対戦情報付きの画像は一覧と同じ9列を使い、名前や展開した内容を含めない', async () => {
+    const match: BattleMatch = {
+      playedAt: '2024-02-29T23:04+09:00', observedAt: '2024-03-01T00:00:00.000Z',
+      mode: 'ranked', result: 'win', side: 'right', replayViews: 42, mrAfter: 1508,
+      player: { name: '記録対象の名前', character: 'リュウ', control: 'classic', rank: 'MASTER', platform: 'Steam', mr: 1500 },
+      opponent: { name: '相手の名前', character: 'イングリッド', control: 'modern', rank: 'MASTER', platform: 'CrossPlatform', mr: 1517 },
+    }
+    const page = mrMatchPage({ ...ryu, battles: [match] })
+    const screen = renderToStaticMarkup(createElement(MrProgressTable, { ...page, characterName: 'リュウ', onPage() {} }))
+    assert.equal(screen.match(/scope="col"/g)?.length, 9)
+    assert.equal(screen.match(/scope="colgroup"/g)?.length, 2)
+    assert.match(screen, /aria-label="1戦目の詳細" aria-expanded="false"/)
+    assert.doesNotMatch(screen, /2戦目の詳細|記録対象の名前|相手の名前/)
+    const output = renderToStaticMarkup(createElement(MrProgressExport, { series: ryu, rows: page.rows }))
+    assert.match(output, /viewBox="0 0 960 220"/)
+    assert.match(output, /Buckler.*2024\/02\/29（日本時間）/)
+    assert.match(output, /対戦相手.*リュウのMR.*対戦日時.*勝敗.*キャラ.*操作.*試合前MR.*試合前.*試合後.*増減/)
+    for (const content of [screen, output]) {
+      assert.match(content, /1戦目.*02\/29 23:04.*勝.*イングリッド.*モダン.*1,517.*1,500.*1,508.*\+8/)
+      assert.match(content, /2戦目.*未取得.*1,508.*1,499.*−9/)
+    }
+    assert.doesNotMatch(output, /記録対象の名前|相手の名前|MASTER|Steam|CrossPlatform|再生|42回/)
+
+    const characterImage = (character: string) => {
+      const battle = { ...match, opponent: { ...match.opponent, character } }
+      const rows = [{ ...page.rows[0], battle }]
+      return renderToStaticMarkup(createElement(MrProgressExport, { series: ryu, rows }))
+    }
+    const manifest = JSON.parse(await readFile(new URL('../../public/data/characters/index.json', import.meta.url), 'utf8'))
+    for (const { name } of manifest.characters) {
+      const png = characterImage(name)
+      assert.ok(png.includes('>' + name + '</text>'))
+      assert.match(png, /viewBox="0 0 960 180"/)
+    }
+    const oversized = characterImage('長'.repeat(128))
+    assert.match(oversized, /role="alert".*列幅/)
+    assert.doesNotMatch(oversized, /画像を保存|<svg/)
+  })
 })
 
 test('表は1〜10戦を自然な高さで2倍出力し、空ページや上限を超える画像を拒否する', () => {
   for (let n = 1; n <= 10; n++) {
-    assert.deepEqual(pngDimensions(tableImageLayout(n)), { width: 1920, height: 280 + 80 * n })
+    for (const battles of [false, true]) {
+      const layout = tableImageLayout(n, battles)
+      assert.deepEqual(pngDimensions(layout), { width: 1920, height: 280 + 80 * n })
+      assert.equal(layout.columns.length, battles ? 9 : 4)
+      assert.equal(layout.columns.reduce((sum, c) => sum + c.width, 0), layout.tableWidth)
+      assert.equal(layout.headerHeight + n * layout.rowHeight, layout.tableHeight)
+    }
   }
   for (const n of [0, 11, 1.5, NaN]) assert.throws(() => tableImageLayout(n), RangeError)
   for (const [width, height] of [[0, 4], [960, 541], [961, 1], [960, NaN]]) {

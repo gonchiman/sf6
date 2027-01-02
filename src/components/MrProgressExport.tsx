@@ -16,11 +16,17 @@ export function MrProgressExport({ series, rows }: { series: MrProgressSeries; r
   const format = rows ? 'table' : 'chart'
   const customName = names[format]
   const title = rows ? '表の画像出力' : 'グラフ出力'
-  const size = pngDimensions(rows ? tableImageLayout(rows.length) : { width: 960, height: 540 })
+  const layout = rows && tableImageLayout(rows.length, rows.some(row => row.battle))
+  const size = pngDimensions(layout ?? { width: 960, height: 540 })
   const source = series.isSample ? '_架空データ' : ''
   const suffix = rows ? `表_${mrMatchRangeLabel(rows[0].match, rows.at(-1)!.match)}_幅1920px_比率自動` : '幅1920px_比率16x9'
-  const autoName = `ケン_${series.unit}推移${source}_${matchRangeLabel(series)}_${suffix}.png`
+  const autoName = `${series.characterName ?? 'ケン'}_${series.unit}推移${source}_${matchRangeLabel(series)}_${suffix}.png`
   const filename = customName?.trim() || autoName
+  // An imported character label is the only variable-length text in the public columns.
+  if (layout && rows?.some(({ battle }) => battle &&
+    Array.from(battle.opponent.character).length * layout.fontSize > layout.columns[3].width - layout.padding * 2)) {
+    return <span role="alert">キャラ名が画像の列幅を超えるため保存できません。</span>
+  }
   const preview = rows
     ? <MrProgressTableImage series={series} rows={rows} imageRef={image} />
     : <MrProgressChart series={series} width={960} imageRef={image} />

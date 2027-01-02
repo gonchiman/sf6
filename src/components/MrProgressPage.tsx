@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { HOME, MR_PROGRESS } from '../lib/navigation'
+import { mrCharacters, mrFilename } from '../lib/mrHistoryFile'
 import {
   editMatchRange, matchNumber, mrMatchPage, recentMatchCounts, resolveMatchRange, sampleMrHistory, selectMrSeries,
   type MatchRange, type MrHistory,
@@ -10,6 +11,7 @@ import { matchRangeLabel, MrProgressChart } from './MrProgressChart'
 import { MrProgressExport } from './MrProgressExport'
 import { MrProgressTable } from './MrProgressTable'
 import { MrRatingInput } from './MrRatingInput'
+import { MrTargetPicker, useMrTarget } from './MrTargetPicker'
 import { useMrRecording } from './useMrRecording'
 import { useChartWidth } from './SteamPlayerCountCharts'
 import './MrProgressPage.css'
@@ -63,6 +65,12 @@ function MatchRangePicker({ range, total, onChange }: {
 }
 
 export function MrProgressPage() {
+  const target = useMrTarget()
+  // Switching files also discards the previous range, edit state and write revision.
+  return <MrRecord key={mrFilename(target.player)} {...target} />
+}
+
+function MrRecord({ player, select }: ReturnType<typeof useMrTarget>) {
   const [history, setHistory] = useState(sampleMrHistory)
   const [editing, setEditing] = useState(false)
   const [range, setRange] = useState<MatchRange>('all')
@@ -73,16 +81,18 @@ export function MrProgressPage() {
     setRange('all')
     setPage(undefined)
   }, [])
-  const recording = useMrRecording(show)
+  const recording = useMrRecording(show, player)
+  const characterName = mrCharacters[player?.character ?? 'ken']
+  const available = !player || !history.isSample
   const source = history.isSample ? '架空データ' : recording.saved === history ? '保存済み' : '入力データ'
   const total = history.values.length - 1
-  const series = useMemo(() => selectMrSeries(history, range), [history, range])
-  const { ref, width } = useChartWidth(view === 'chart')
+  const series = useMemo(() => ({ ...selectMrSeries(history, range), characterName }), [history, range, characterName])
+  const { ref, width } = useChartWidth(available && view === 'chart')
   const { values } = series
   const table = mrMatchPage(series, page)
   const viewLabel = views.find(([id]) => id === view)![1]
   const summary = <div className="mr-foot" aria-live="polite">
-    <span>ランクマッチ｜{matchRangeLabel(series)}</span>
+    <span>{view === 'table' && series.battles?.length ? characterName + '　' : ''}ランクマッチ｜{matchRangeLabel(series)}</span>
     <span>1試合ごと　{matchNumber(values.length - 1)}戦</span>
   </div>
 
@@ -98,10 +108,11 @@ export function MrProgressPage() {
         <ElementLocationCopyButton segments={[...location, settings]} />
       </div>
       <div className="mr-fields">
-        <div className="mr-character"><span>キャラ</span><strong>ケン</strong></div>
-        <MatchRangePicker range={range} total={total} onChange={changeRange} />
+        <MrTargetPicker player={player} select={select} disabled={recording.busy} />
+        {available && <MatchRangePicker range={range} total={total} onChange={changeRange} />}
         <div className="mr-source">
-          <span aria-live="polite">{source}（{matchNumber(total)}戦）</span>
+          <span aria-live="polite">{available ? `${source}（${matchNumber(total)}戦）`
+            : recording.busy ? '読み込み中…' : recording.error ? '読み込み失敗' : '記録なし'}</span>
           {recording.folders && <button type="button" onClick={recording.choose} disabled={recording.busy}>
             {recording.store ? '保存先を変更' : '保存先を選択'}
           </button>}
@@ -113,7 +124,7 @@ export function MrProgressPage() {
       </div>
       {recording.error && !editing && <p role="alert">{recording.error.message}</p>}
     </section>
-    <section aria-labelledby="mr-output">
+    {available && <section aria-labelledby="mr-output">
       <div className="directory-heading mr-output-heading">
         <h2 id="mr-output">{output}</h2>
         <ContentTabs id="mr-view" className="mr-view-tabs" label="MR推移の表示形式"
@@ -133,10 +144,11 @@ export function MrProgressPage() {
       <div role="tabpanel" id="mr-view-panel-table" aria-labelledby="mr-view-tab-table" hidden={view !== 'table'}>
         {view === 'table' && <>
           {summary}
-          <MrProgressTable {...table} onPage={setPage} />
+          {history.battleError && <p role="status" className="mr-battle-error">{history.battleError}</p>}
+          <MrProgressTable {...table} characterName={characterName} onPage={setPage} />
         </>}
       </div>
-    </section>
+    </section>}
     {editing && <MrRatingInput history={history} recording={recording} onClose={() => setEditing(false)} onShow={next => {
       show(next)
       setEditing(false)

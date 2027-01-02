@@ -13,7 +13,7 @@ export function MrProgressChart({ series, width, imageRef }: Props) {
   const exporting = !!imageRef
   const { height, left, right, top, bottom, x, y, xTicks, yTicks, points, strokeWidth } =
     mrProgressPlot(series, width, exporting)
-  const title = `ケンの${unit}推移`
+  const title = `${series.characterName ?? 'ケン'}の${unit}推移`
   const range = matchRangeLabel(series)
   const source = isSample ? 'ランクマッチ（架空データ）' : 'ランクマッチ'
   return <svg ref={imageRef} width={width} height={height} viewBox={`0 0 ${width} ${height}`}

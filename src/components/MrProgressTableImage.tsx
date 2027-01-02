@@ -1,6 +1,7 @@
 import type { Ref } from 'react'
 import {
-  mrChangeColor, mrMatchCells, mrMatchColumns, mrMatchRangeLabel, type MrMatchRow, type MrProgressSeries,
+  mrBattleCells, mrBattleHeaders, mrBattlePeriod, mrChangeColor, mrMatchCells, mrMatchColumns, mrMatchRangeLabel,
+  type MrMatchRow, type MrProgressSeries,
 } from '../lib/mrProgress'
 import { tableImageLayout } from '../lib/tableImageLayout'
 
@@ -9,13 +10,22 @@ export function MrProgressTableImage({ series, rows, imageRef }: {
   rows: readonly MrMatchRow[]
   imageRef: Ref<SVGSVGElement>
 }) {
-  const { width, height, margin, top, tableWidth, tableHeight, rowHeight, padding, fontSize, titleSize, detailSize } =
-    tableImageLayout(rows.length)
-  const columnWidth = tableWidth / mrMatchColumns.length
-  const title = 'ケンのMR推移'
+  const character = series.characterName ?? 'ケン'
+  const battles = rows.flatMap(row => row.battle ?? [])
+  const groups = battles.length ? mrBattleHeaders(character) : undefined
+  const { width, height, margin, top, tableWidth, tableHeight, rowHeight, padding, fontSize, titleSize, detailSize,
+    columns, headerHeight } = tableImageLayout(rows.length, !!groups)
+  const labels = groups ? [...groups.base, ...groups.columns] : mrMatchColumns
+  const title = `${character}のMR推移`
   const source = series.isSample ? 'ランクマッチ（架空データ）' : 'ランクマッチ'
   const range = '表示範囲　' + mrMatchRangeLabel(series.firstMatch, series.firstMatch + series.values.length - 2)
   const page = '掲載試合　' + mrMatchRangeLabel(rows[0].match, rows.at(-1)!.match)
+  const align = (i: number, header = false) => {
+    const { x, width } = columns[i]
+    if (groups && (header || i === 1 || i === 2 || i === 4)) return { x: x + width / 2, textAnchor: 'middle' } as const
+    if (i === 0 || groups && i === 3) return { x: x + padding, textAnchor: 'start' } as const
+    return { x: x + width - padding, textAnchor: 'end' } as const
+  }
 
   return <svg ref={imageRef} width={width} height={height} viewBox={`0 0 ${width} ${height}`}
     role="img" aria-label={`${title}・${source}・${range}・${page}`}
@@ -25,26 +35,36 @@ export function MrProgressTableImage({ series, rows, imageRef }: {
     <text x={width / 2} y={top / 2} dominantBaseline="central" textAnchor="middle"
       fontSize={titleSize} fontWeight="bold">{title}</text>
     <g fontSize={detailSize} fill="#444" dominantBaseline="central">
-      <text x={margin} y={top / 2}>{source}</text>
+      <text x={margin} y={top / 2 - (groups ? 11 : 0)}>{groups ? source + '　Buckler' : source}</text>
+      {groups && <text x={margin} y={top / 2 + 11}>{mrBattlePeriod(battles)}</text>}
       <text x={width - margin} y={top / 2 - 11} textAnchor="end">{range}</text>
       <text x={width - margin} y={top / 2 + 11} textAnchor="end">{page}</text>
     </g>
     <g transform={`translate(${margin} ${top})`}>
-      <rect width={tableWidth} height={rowHeight} fill="#f7f7f7" />
-      <rect width={columnWidth} height={tableHeight} fill="#f7f7f7" />
+      <rect width={tableWidth} height={headerHeight} fill="#f7f7f7" />
+      <rect width={columns[0].width} height={tableHeight} fill="#f7f7f7" />
+      {groups && <rect x={columns[3].x} width={tableWidth - columns[3].x} height={headerHeight / 2} fill="#e8edf3" />}
       <g stroke="#d6d6d6" fill="none">
         <rect width={tableWidth} height={tableHeight} />
-        {mrMatchColumns.slice(1).map((name, i) =>
-          <line key={name} x1={(i + 1) * columnWidth} x2={(i + 1) * columnWidth} y1={0} y2={tableHeight} />)}
+        {columns.map(({ x }, i) => i > 0 &&
+          <line key={x} x1={x} x2={x} y1={groups && i > 3 && i !== 6 ? headerHeight / 2 : 0} y2={tableHeight} />)}
+        {groups && <line x1={columns[3].x} x2={tableWidth} y1={headerHeight / 2} y2={headerHeight / 2} />}
         {rows.map((row, i) =>
-          <line key={row.match} x1={0} x2={tableWidth} y1={(i + 1) * rowHeight} y2={(i + 1) * rowHeight} />)}
+          <line key={row.match} x1={0} x2={tableWidth} y1={headerHeight + i * rowHeight} y2={headerHeight + i * rowHeight} />)}
       </g>
-      {[mrMatchColumns, ...rows.map(mrMatchCells)].map((cells, i) =>
-        <g key={i} dominantBaseline="central" fontWeight={i === 0 ? 600 : 400}>
-          {cells.map((cell, j) =>
-            <text key={mrMatchColumns[j]} y={(i + 0.5) * rowHeight}
-              x={j === 0 ? padding : (j + 1) * columnWidth - padding} textAnchor={j === 0 ? 'start' : 'end'}
-              fill={i === 0 || j === 0 ? '#444' : j === 3 ? mrChangeColor(rows[i - 1].change) : '#222'}>
+      <g dominantBaseline="central" fontWeight={600} fill="#444">
+        {groups && <g textAnchor="middle">
+          <text x={(columns[3].x + columns[6].x) / 2} y={headerHeight / 4}>{groups.opponent}</text>
+          <text x={(columns[6].x + tableWidth) / 2} y={headerHeight / 4}>{groups.rating}</text>
+        </g>}
+        {labels.map((label, i) => <text key={i} {...align(i, true)}
+          y={groups && i >= 3 ? headerHeight * 0.75 : headerHeight / 2}>{label}</text>)}
+      </g>
+      {rows.map((row, i) =>
+        <g key={row.match} dominantBaseline="central">
+          {(groups ? mrBattleCells(row) : mrMatchCells(row)).map((cell, j) =>
+            <text key={j} y={headerHeight + (i + 0.5) * rowHeight} {...align(j)}
+              fill={j === 0 ? '#444' : j === columns.length - 1 ? mrChangeColor(row.change) : '#222'}>
               {cell}
             </text>)}
         </g>)}

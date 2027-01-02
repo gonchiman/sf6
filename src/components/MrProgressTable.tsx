@@ -1,12 +1,15 @@
 import { matchNumber, mrChangeColor, mrMatchCells, mrMatchColumns, mrMatchRangeLabel, type mrMatchPage } from '../lib/mrProgress'
+import { MrBattleSource, MrBattleTable } from './MrBattleTable'
 import '../table.css'
 
-type Props = ReturnType<typeof mrMatchPage> & { onPage: (page: number) => void }
+type Props = ReturnType<typeof mrMatchPage> & { characterName?: string; onPage: (page: number) => void }
 
-export function MrProgressTable({ page, pages, rows, onPage }: Props) {
+export function MrProgressTable({ page, pages, rows, onPage, characterName = 'ケン' }: Props) {
+  const battles = rows.flatMap(row => row.battle ?? [])
   return <>
-    <div className="data-table-scroll" role="region" aria-label="試合ごとのMR" tabIndex={0}>
-      <table className="data-table mr-match-table" aria-label="ケンの試合ごとのMR">
+    {battles.length > 0 ? <MrBattleTable key={rows[0].match} rows={rows} characterName={characterName} />
+    : <div className="data-table-scroll" role="region" aria-label="試合ごとのMR" tabIndex={0}>
+      <table className="data-table mr-match-table" aria-label={`${characterName}の試合ごとのMR`}>
         <thead><tr>{mrMatchColumns.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
         <tbody>{rows.map(row => {
           const [match, before, after, change] = mrMatchCells(row)
@@ -17,7 +20,7 @@ export function MrProgressTable({ page, pages, rows, onPage }: Props) {
           </tr>
         })}</tbody>
       </table>
-    </div>
+    </div>}
     <div className="mr-pages">
       <span aria-live="polite">{mrMatchRangeLabel(rows[0].match, rows.at(-1)!.match)}</span>
       <div role="group" aria-label="表のページ移動">
@@ -28,5 +31,6 @@ export function MrProgressTable({ page, pages, rows, onPage }: Props) {
         <button type="button" aria-label="最後のページ" disabled={page === pages} onClick={() => onPage(pages)}>»</button>
       </div>
     </div>
+    {battles.length > 0 && <MrBattleSource battles={battles} />}
   </>
 }

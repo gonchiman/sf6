@@ -1,9 +1,66 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  editMatchRange, mrMatchCells, mrMatchPage, parseMrHistory, recentMatchCounts, resolveMatchRange,
-  sampleMrHistory, selectMrSeries,
+  editMatchRange, mrBattleCells, mrBattlePeriod, mrMatchCells, mrMatchPage, parseMrHistory, recentMatchCounts, resolveMatchRange,
+  sampleMrHistory, savedMrHistory, selectMrSeries,
 } from './mrProgress.ts'
+import type { MrStore } from './mrHistoryFile.ts'
+import type { BattleMatch } from './mrBattleLog.ts'
+
+const target = { playerId: '1234567890', character: 'ryu' } as const
+const matches: BattleMatch[] = Array.from({ length: 14 }, (_, i) => ({
+  playedAt: '2026-12-31T20:' + (10 + i) + '+09:00', observedAt: '2027-01-01T03:00:00.000Z',
+  mode: 'ranked', result: i % 2 ? 'loss' : 'win', side: 'right', replayViews: i,
+  player: { name: '記録対象', character: 'リュウ', control: 'classic', rank: 'MASTER', platform: 'Steam', mr: 1500 + 8 * (i % 2) },
+  opponent: { name: '相手', character: 'ケン', control: 'modern', rank: 'MASTER', platform: 'CrossPlatform', mr: 1400 + i },
+  mrAfter: i % 2 ? 1500 : 1508,
+}))
+const record = [1500, ...matches.map(b => b.mrAfter)]
+const stored: MrStore = {
+  label: '読み取り用', read: async () => null, save: async () => assert.fail(),
+  readBattles: async () => JSON.stringify({
+    schemaVersion: 1, ...target, matches,
+    source: 'https://www.streetfighter.com/6/buckler/ja-jp/profile/1234567890/battlelog/rank',
+  }),
+}
+
+test('同じMRが繰り返されても、範囲とページを変えた試合に元の対戦日時・相手を対応させる', async () => {
+  const history = await savedMrHistory(record, stored, target)
+  const series = selectMrSeries(history, { first: 3, last: 13 })
+  assert.equal(mrBattlePeriod([matches[0], { ...matches[1], playedAt: '2027-01-01T00:10+09:00' }]),
+    '2026/12/31〜2027/01/01（日本時間）')
+  const first = mrMatchPage(series, 1).rows
+  const last = mrMatchPage(series).rows
+  assert.equal(first.length, 1)
+  assert.deepEqual([...first, ...last].map(r => r.battle), matches.slice(2, 13))
+  assert.deepEqual(mrBattleCells(last[0]), ['4戦目', '12/31 20:13', '負', 'ケン', 'モダン', '1,403', '1,508', '1,500', '−8'])
+  assert.equal(mrMatchPage(selectMrSeries(history, 10)).rows[0].battle?.opponent.mr, 1404)
+})
+
+test('手動追記は対戦情報を補わず、別の対象・不整合・ファイル破損時にもMRを表示する', async () => {
+  const extended = await savedMrHistory([...record, 1510], stored, target)
+  const rows = mrMatchPage(selectMrSeries(extended, 'all')).rows
+  assert.deepEqual(rows.at(-2)?.battle, matches.at(-1))
+  assert.deepEqual(mrBattleCells(rows.at(-1)!), ['15戦目', '未取得', '—', '—', '—', '—', '1,500', '1,510', '+10'])
+  for (const values of [record.slice(0, -1), record.map((v, i) => i === 4 ? 1444 : v)]) {
+    const result = await savedMrHistory(values, stored, target)
+    assert.equal(result.battles, undefined)
+    assert.match(result.battleError!, /一致しない/)
+    assert.equal(result.values, values)
+  }
+  for (const result of [
+    await savedMrHistory(record, stored, { ...target, playerId: '1234567891' }),
+    await savedMrHistory(record, { ...stored, readBattles: async () => '{' }, target),
+    await savedMrHistory(record, { ...stored, readBattles: async () => { throw new Error('IO') } }, target),
+  ]) {
+    assert.match(result.battleError!, /読み込めなかった/)
+    assert.equal(result.values, record)
+    assert.equal(result.battles, undefined)
+  }
+  const plain = { values: record, isSample: false }
+  assert.deepEqual(await savedMrHistory(record, { ...stored, readBattles: async () => null }, target), plain)
+  assert.deepEqual(await savedMrHistory(record, stored), plain)
+})
 
 test('すべての表示範囲が同じ1,000戦の開始値と各試合後のMRを使う', () => {
   const all = selectMrSeries(sampleMrHistory, 'all')

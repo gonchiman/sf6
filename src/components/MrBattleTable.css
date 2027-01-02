@@ -1,0 +1,127 @@
+.mr-battle-scroll {
+  container: battle / inline-size;
+  scroll-padding-inline-start: 108px;
+}
+.mr-battle-table > thead th {
+  position: static;
+  padding: 6px 7px;
+  font-size: 13px;
+  text-align: center;
+  white-space: nowrap;
+}
+.mr-battle-table > thead th[scope="colgroup"] {
+  background: #e8edf3;
+  font-weight: 600;
+}
+.mr-battle-table > thead > tr:first-child > th:first-child,
+.mr-battle-table > tbody > tr > th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left;
+  white-space: nowrap;
+}
+.mr-battle-table > tbody > tr > :is(th, td) {
+  height: 36px;
+  padding: 5px 8px;
+  white-space: nowrap;
+}
+.mr-battle-table > tbody .mr-battle-character {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 11em;
+}
+.mr-battle-table .mr-battle-time { text-align: left; }
+.mr-battle-table .mr-battle-center { text-align: center; }
+.mr-battle-table :is(.mr-battle-after, .mr-battle-change) { font-weight: 600; }
+.mr-battle-toggle { cursor: pointer; }
+.mr-battle-table > tbody > .mr-battle-toggle > th { padding: 0; }
+.mr-battle-toggle:hover > * { background: var(--surface-hover); }
+.mr-battle-toggle[data-open] > * { background: #edf5ff; }
+.mr-battle-toggle button, .mr-battle-heading button {
+  border: 0;
+  cursor: pointer;
+  background: transparent;
+  color: var(--link);
+  min-height: 32px;
+}
+.mr-battle-toggle button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 7px;
+  padding: 5px 9px;
+  white-space: nowrap;
+}
+.mr-battle-toggle button:focus-visible { outline-offset: -2px; }
+.mr-battle-toggle button::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+.mr-battle-toggle button[aria-expanded="true"]::before { transform: translateY(-1px) rotate(45deg); }
+.mr-battle-table > tbody > tr > .mr-battle-expanded {
+  padding: 0;
+  white-space: normal;
+  text-align: left;
+}
+.mr-battle-detail {
+  padding: 6px 12px 12px;
+  background: var(--surface-soft);
+  border-left: 3px solid var(--link);
+}
+.mr-battle-heading, .mr-battle-source {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.mr-battle-heading { margin-bottom: 5px; }
+.mr-battle-heading strong { color: var(--text); font-weight: 600; }
+.mr-battle-heading button { text-decoration: underline; text-underline-offset: 3px; }
+.mr-battle-source { margin-top: 9px; font-size: 11px; }
+.mr-battle-error { margin: 0 0 8px; font-size: 13px; color: var(--text-soft); }
+.mr-fighters {
+  border: 1px solid var(--border);
+  font-size: 13px;
+  table-layout: fixed;
+}
+.mr-fighters :is(th, td) {
+  position: static;
+  text-align: left;
+  padding: 5px 7px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.mr-fighters:not(.is-compact) tr > :first-child { width: 10%; }
+.mr-fighters:not(.is-compact) tr > :nth-child(2) { width: 10%; }
+.mr-fighters:not(.is-compact) tr > :nth-child(3) { width: 20%; }
+.mr-fighters:not(.is-compact) tr > :nth-child(7) { width: 16%; }
+.mr-fighters:not(.is-compact) tr > :last-child { width: 10%; text-align: right; }
+.mr-fighters.is-compact tbody tr:last-child td { text-align: right; }
+.mr-fighters.is-compact tr > :first-child { width: 28%; }
+@container battle (max-width: 760px) {
+  .mr-battle-table, .mr-battle-table > thead th, .mr-fighters { font-size: 12px; }
+  .mr-battle-table > thead th,
+  .mr-battle-table > tbody > tr > :is(th, td):not(.mr-battle-expanded),
+  .mr-battle-toggle button { padding-inline: 5px; }
+  .mr-battle-table > tbody > .mr-battle-toggle > th:not(.mr-battle-expanded) { padding-inline: 0; }
+  .mr-battle-detail { padding: 7px; }
+}
+@container battle (max-width: 390px) {
+  .mr-battle-table, .mr-battle-table > thead th, .mr-fighters { font-size: 11px; }
+  .mr-battle-table > thead th,
+  .mr-battle-table > tbody > tr > :is(th, td):not(.mr-battle-expanded),
+  .mr-fighters :is(th, td), .mr-battle-toggle button { padding-inline: 3px; }
+  .mr-battle-toggle button { gap: 5px; }
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .mr-battle-toggle button, .mr-battle-heading button { min-width: 44px; min-height: 44px; }
+}

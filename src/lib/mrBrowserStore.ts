@@ -1,8 +1,11 @@
-import { asStorageError, MR_FILE_MAX_BYTES, MrStorageError, parseMrFile, type MrStore } from './mrHistoryFile.ts'
+import { parseBattleFile } from './mrBattleLog.ts'
+import {
+  asStorageError, MR_BATTLE_FILE_MAX_BYTES, MR_FILE_MAX_BYTES, mrBattleFilename, mrFilename, MrStorageError,
+  parseMrFile, type MrStore, type MrTarget,
+} from './mrHistoryFile.ts'
 
 const rootName = 'OD LAB'
 const folderName = 'MR推移'
-const filename = 'ken.json'
 const databaseName = 'od-lab-mr'
 const permission = { mode: 'readwrite' } as const
 
@@ -53,17 +56,17 @@ function storageError(error: unknown) {
   return asStorageError(error)
 }
 
-export async function restoreMrFolder(): Promise<MrStore | null> {
+export async function restoreMrFolder(target?: MrTarget): Promise<MrStore | null> {
   if (!browserFolderSupported()) return null
   try {
     const saved = await registration()
-    return saved ? new BrowserMrStore(saved) : null
+    return saved ? new BrowserMrStore(saved, target) : null
   } catch (error) {
     throw asStorageError(error)
   }
 }
 
-export async function chooseMrFolder(): Promise<MrStore | null> {
+export async function chooseMrFolder(target?: MrTarget): Promise<MrStore | null> {
   const select = picker()
   if (!select) throw new MrStorageError('unavailable')
   let picked: Directory
@@ -79,7 +82,7 @@ export async function chooseMrFolder(): Promise<MrStore | null> {
     const label = root === picked ? root.name : `${picked.name} / ${root.name}`
     const saved = { root, label }
     await registration(saved)
-    return new BrowserMrStore(saved)
+    return new BrowserMrStore(saved, target)
   } catch (error) {
     throw storageError(error)
   }
@@ -95,7 +98,7 @@ export async function authorizeMrFolder(store: MrStore): Promise<void> {
   }
 }
 
-async function existingFile(root: Directory): Promise<FileSystemFileHandle | null> {
+async function existingFile(root: Directory, filename: string): Promise<FileSystemFileHandle | null> {
   if (await root.queryPermission(permission) !== 'granted') throw new MrStorageError('permission')
   try {
     const folder = await root.getDirectoryHandle(folderName)
@@ -106,9 +109,9 @@ async function existingFile(root: Directory): Promise<FileSystemFileHandle | nul
   }
 }
 
-async function rawFile(handle: FileSystemFileHandle): Promise<string> {
+async function rawFile(handle: FileSystemFileHandle, limit = MR_FILE_MAX_BYTES): Promise<string> {
   const file = await handle.getFile()
-  if (file.size > MR_FILE_MAX_BYTES) throw new MrStorageError('invalid')
+  if (file.size > limit) throw new MrStorageError('invalid')
   const bytes = await file.arrayBuffer()
   try {
     // Preserve the BOM as part of the revision, including files written by external tools.
@@ -119,7 +122,7 @@ async function rawFile(handle: FileSystemFileHandle): Promise<string> {
 }
 
 // A new file exists as an empty entry even if createWritable or close fails.
-async function removeEmptyPlaceholder(folder: FileSystemDirectoryHandle, file: FileSystemFileHandle) {
+async function removeEmptyPlaceholder(folder: FileSystemDirectoryHandle, file: FileSystemFileHandle, filename: string) {
   const current = await folder.getFileHandle(filename)
   if ((current === file || await file.isSameEntry(current)) && (await current.getFile()).size === 0) {
     await folder.removeEntry(filename)
@@ -137,17 +140,32 @@ async function withFileLock<T>(operation: () => Promise<T>): Promise<T> {
 class BrowserMrStore implements MrStore {
   readonly root: Directory
   readonly label: string
+  readonly readBattles?: MrStore['readBattles']
+  private readonly target?: MrTarget
+  private readonly filename: string
 
-  constructor({ root, label }: Registration) {
+  constructor({ root, label }: Registration, target?: MrTarget) {
     this.root = root
-    this.label = `${label} / ${folderName} / ${filename}`
+    this.target = target
+    this.filename = mrFilename(target)
+    this.label = `${label} / ${folderName} / ${this.filename}`
+    if (target) {
+      const filename = mrBattleFilename(target)
+      this.readBattles = () => withFileLock(async () => {
+        const handle = await existingFile(root, filename)
+        if (!handle) return null
+        const content = await rawFile(handle, MR_BATTLE_FILE_MAX_BYTES)
+        parseBattleFile(content, target)
+        return content
+      })
+    }
   }
 
   private async current() {
-    const handle = await existingFile(this.root)
+    const handle = await existingFile(this.root, this.filename)
     if (!handle) return null
     const content = await rawFile(handle)
-    parseMrFile(content)
+    parseMrFile(content, this.target)
     return content
   }
 
@@ -156,12 +174,12 @@ class BrowserMrStore implements MrStore {
   }
 
   async save(expected: string | null, content: string) {
-    parseMrFile(content)
+    parseMrFile(content, this.target)
     await withFileLock(async () => {
       if (await this.current() !== expected) throw new MrStorageError('conflict')
       const options = { create: expected === null }
       const folder = await this.root.getDirectoryHandle(folderName, options)
-      const file = await folder.getFileHandle(filename, options)
+      const file = await folder.getFileHandle(this.filename, options)
       let writer: FileSystemWritableFileStream | undefined
       try {
         writer = await file.createWritable()
@@ -171,7 +189,7 @@ class BrowserMrStore implements MrStore {
         await writer.close()
       } catch (error) {
         await writer?.abort().catch(() => {})
-        if (expected === null) await removeEmptyPlaceholder(folder, file).catch(() => {})
+        if (expected === null) await removeEmptyPlaceholder(folder, file, this.filename).catch(() => {})
         throw error
       }
     })

@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import { authorizeMrFolder, browserFolderSupported, chooseMrFolder, restoreMrFolder } from './mrBrowserStore.ts'
 import { formatMrFile, MR_FILE_MAX_BYTES } from './mrHistoryFile.ts'
+import { parseBattleList } from '../../scripts/lib/mr-battle-log.ts'
 
 const first = formatMrFile([1500, 1507])
 const next = formatMrFile([1500, 1507, 1498])
 
 // Model the picker, a single IndexedDB transaction and a staged file write entirely in memory.
-function mockBrowser(t: TestContext) {
+function mockBrowser(t: TestContext, expectedName = 'ken.json') {
   const state = {
     content: null as string | null, prompts: 0, permission: 'granted', cancelled: false,
     creates: 0, aborts: 0, failClose: false, afterWrite: () => {},
@@ -35,11 +36,11 @@ function mockBrowser(t: TestContext) {
       if (options?.create) state.creates++
       return {
         async removeEntry(name: string) {
-          assert.equal(name, 'ken.json')
+          assert.equal(name, expectedName)
           state.content = null
         },
         async getFileHandle(filename: string, options?: { create?: boolean }) {
-          assert.equal(filename, 'ken.json')
+          assert.equal(filename, expectedName)
           if (state.content === null) {
             if (!options?.create) throw new DOMException('missing', 'NotFoundError')
             state.content = ''
@@ -89,6 +90,45 @@ function mockBrowser(t: TestContext) {
   t.after(() => Reflect.deleteProperty(globalThis, 'window'))
   return { state, browser, root, settings }
 }
+
+test('ID指定のリュウは専用ファイルを復元し、別IDや従来のケンを混ぜない', async t => {
+  const target = { character: 'ryu', playerId: '1234567890' } as const
+  const { state } = mockBrowser(t, '1234567890-ryu.json')
+  const store = (await chooseMrFolder(target))!
+  assert.equal(store.label, 'Documents / OD LAB / MR推移 / 1234567890-ryu.json')
+  const record = formatMrFile([1500, 1492], target)
+  await store.save(null, record)
+  const restored = (await restoreMrFolder(target))!
+  assert.equal(await restored.read(), record)
+  await assert.rejects(restored.save(record, first), { code: 'invalid' })
+  assert.equal(state.content, record)
+  state.content = formatMrFile([1500, 1508], { ...target, playerId: '1234567891' })
+  await assert.rejects(restored.read(), { code: 'invalid' })
+})
+
+test('登録フォルダの対戦詳細は対象一致時だけ読み、未取得や権限切れでも新規作成しない', async t => {
+  const target = { character: 'ryu', playerId: '1234567890' } as const
+  const { state } = mockBrowser(t, '1234567890-ryu.matches.json')
+  const store = (await chooseMrFolder(target))!
+  assert.equal(await store.readBattles!(), null)
+  const restored = (await restoreMrFolder(target))!
+  assert.equal((await restoreMrFolder())!.readBattles, undefined)
+  const log = parseBattleList([
+    'ranked\t1234567890\tryu\t2024-03-01T00:00:00.000Z\t1508',
+    '2024/02/29 09:15\tL\tWIN\t0\tテスト\tリュウ\tC\tMASTER\tSteam\t1500\t相手\tJP\tM\tMASTER\tCrossPlatform\t1500',
+  ].join('\n'))
+  state.content = '\uFEFF' + JSON.stringify(log).padEnd(MR_FILE_MAX_BYTES + 1)
+  assert.equal(await restored.readBattles!(), state.content)
+  state.permission = 'prompt'
+  await assert.rejects(restored.readBattles!(), { code: 'permission' })
+  assert.equal(state.prompts, 0)
+  state.permission = 'granted'
+  state.content = JSON.stringify(log).replaceAll('1234567890', '1234567891')
+  await assert.rejects(restored.readBattles!(), { code: 'invalid' })
+  state.content = first
+  await assert.rejects(restored.readBattles!(), { code: 'invalid' })
+  assert.equal(state.creates, 0)
+})
 
 test('フォルダ登録に非対応なら自動復元を行わない', async () => {
   assert.equal(browserFolderSupported(), false)

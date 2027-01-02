@@ -9,9 +9,9 @@ const integerFormat = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 0 
 export const steamPlayerCountNumber = (value: number) => integerFormat.format(value)
 export const steamPlayerCountHour = (hour: number) => `${String(hour).padStart(2, '0')}時台`
 
-export function useChartWidth(available = true) {
+export function useChartWidth(available = true, initialWidth = 320) {
   const ref = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(320)
+  const [width, setWidth] = useState(initialWidth)
   useLayoutEffect(() => {
     const element = ref.current
     if (!element) return

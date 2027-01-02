@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatMrFile, MR_FILE_MAX_BYTES, MrStorageError, parseMrFile } from '../lib/mrHistoryFile'
+import { formatMrFile, MR_FILE_MAX_BYTES, mrCharacters, mrFilename, MrStorageError, parseMrFile, type MrTarget } from '../lib/mrHistoryFile'
 import { matchNumber, parseMrHistory, sampleMrHistory, type MrHistory } from '../lib/mrProgress'
 import { CollectionHistoryDialog } from './CollectionHistoryDialog'
 import type { useMrRecording } from './useMrRecording'
@@ -11,16 +11,17 @@ type Props = {
   onClose: () => void
 }
 
-function downloadHistory(values: readonly number[]) {
-  const file = new Blob([formatMrFile(values)], { type: 'application/json' })
+function downloadHistory(values: readonly number[], player?: MrTarget) {
+  const file = new Blob([formatMrFile(values, player)], { type: 'application/json' })
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file)
-  link.download = 'ken.json'
+  link.download = mrFilename(player)
   try { link.click() } finally { window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000) }
 }
 
 export function MrRatingInput({ history, recording, onShow, onClose }: Props) {
-  const { store, saved, save, busy, error, manual } = recording
+  const { player, store, saved, save, busy, error, manual } = recording
+  const character = mrCharacters[player?.character ?? 'ken']
   const [mode, setMode] = useState<string>()
   const [extra, setExtra] = useState('')
   const [all, setAll] = useState(() => !history.isSample && history !== saved ? history.values.join(' ') : undefined)
@@ -35,10 +36,10 @@ export function MrRatingInput({ history, recording, onShow, onClose }: Props) {
     setImporting(true)
     try {
       if (file.size > MR_FILE_MAX_BYTES) throw new MrStorageError('invalid')
-      setAll(parseMrFile(await file.text()).join(' '))
+      setAll(parseMrFile(await file.text(), player).join(' '))
       setWarning('')
     } catch {
-      setWarning('ケンのMR記録を読み込めませんでした。JSONの形式と容量を確認してください。')
+      setWarning('MR記録を読み込めませんでした。対象・形式・容量を確認してください。')
     } finally { setImporting(false) }
   }
 
@@ -48,7 +49,7 @@ export function MrRatingInput({ history, recording, onShow, onClose }: Props) {
       const values = parseMrHistory(text, adding ? saved.values : undefined)
       if (!persist) return onShow({ values, isSample: false })
       if (manual) {
-        downloadHistory(values)
+        downloadHistory(values, player)
         return onShow({ values, isSample: false })
       }
       if (!save) return
@@ -63,7 +64,7 @@ export function MrRatingInput({ history, recording, onShow, onClose }: Props) {
     }
   }
 
-  return <CollectionHistoryDialog title="ケンのMRを入力" className="mr-dialog mr-input"
+  return <CollectionHistoryDialog title={`${character}のMRを入力`} subtitle={player && `ユーザーコード　${player.playerId}`} className="mr-dialog mr-input"
     onClose={() => { if (!locked) onClose() }}>
     <form onSubmit={event => { event.preventDefault(); void submit(!!save || manual) }}>
       {store && <div className="mr-destination">保存先　{store.label}</div>}
@@ -106,7 +107,7 @@ export function MrRatingInput({ history, recording, onShow, onClose }: Props) {
         }}>{error.code === 'permission' && recording.folders ? '再許可' : '再読み込み'}</button>}
       </div>}
       <div className="mr-dialog-actions">
-        {!history.isSample && <button type="button" disabled={locked} onClick={() => onShow(sampleMrHistory)}>架空データに戻す</button>}
+        {!player && !history.isSample && <button type="button" disabled={locked} onClick={() => onShow(sampleMrHistory)}>架空データに戻す</button>}
         {save || manual ? <>
           <button type="button" disabled={locked} onClick={() => void submit(false)}>表示のみ</button>
           <button type="submit" disabled={locked || !!error} className="mr-save">

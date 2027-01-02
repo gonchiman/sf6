@@ -6,10 +6,14 @@ import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { promisify } from 'node:util'
 import type { Plugin } from 'vite'
-import { MR_FILE_MAX_BYTES, MrStorageError, parseMrFile } from '../../src/lib/mrHistoryFile.ts'
+import { parseBattleFile } from '../../src/lib/mrBattleLog.ts'
+import {
+  isMrTarget, MR_BATTLE_FILE_MAX_BYTES, MR_FILE_MAX_BYTES, mrBattleFilename, mrFilename, MrStorageError, parseMrFile,
+  type MrTarget,
+} from '../../src/lib/mrHistoryFile.ts'
 
 // Resolve the Windows known folder, including redirection to OneDrive, as in arknights_2.
-async function documentsPath(): Promise<string> {
+export async function documentsPath(): Promise<string> {
   if (process.platform !== 'win32') return join(homedir(), 'Documents')
   const { stdout } = await promisify(execFile)('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
     '[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([Environment]::GetFolderPath('
@@ -23,7 +27,7 @@ function hasCode(error: unknown, code: string) {
 }
 
 // The client cannot choose a path. Only the system's Documents directory may be redirected.
-async function historyPath(documents: string, create: boolean): Promise<string> {
+async function historyPath(documents: string, create: boolean, filename: string): Promise<string> {
   if (!isAbsolute(documents)) throw new MrStorageError('storage')
   let directory = documents
   for (const name of ['OD LAB', 'MR推移']) {
@@ -31,25 +35,22 @@ async function historyPath(documents: string, create: boolean): Promise<string> 
     if (create) await mkdir(directory, { recursive: true, mode: 0o700 })
     if (!(await lstat(directory)).isDirectory()) throw new MrStorageError('storage')
   }
-  return join(directory, 'ken.json')
+  return join(directory, filename)
 }
 
-async function readHistory(documents: string): Promise<string | null> {
+async function readRecord(documents: string, filename: string, limit: number): Promise<string | null> {
   try {
-    const path = await historyPath(documents, false)
+    const path = await historyPath(documents, false, filename)
     const info = await lstat(path)
-    if (!info.isFile() || info.nlink !== 1 || info.size > MR_FILE_MAX_BYTES) throw new MrStorageError('invalid')
+    if (!info.isFile() || info.nlink !== 1 || info.size > limit) throw new MrStorageError('invalid')
     const file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
     try {
       const opened = await file.stat()
       if (opened.ino !== info.ino || opened.dev !== info.dev || opened.size !== info.size) throw new MrStorageError('conflict')
       const bytes = Buffer.alloc(info.size + 1)
       if ((await file.read(bytes)).bytesRead !== info.size) throw new MrStorageError('conflict')
-      let content: string
-      try { content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, info.size)) }
+      try { return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, info.size)) }
       catch { throw new MrStorageError('invalid') }
-      parseMrFile(content)
-      return content
     } finally { await file.close() }
   } catch (error) {
     if (hasCode(error, 'ENOENT')) return null
@@ -57,9 +58,21 @@ async function readHistory(documents: string): Promise<string | null> {
   }
 }
 
-async function saveHistory(documents: string, expected: string | null, content: string) {
-  parseMrFile(content)
-  const path = await historyPath(documents, true)
+async function readHistory(documents: string, target?: MrTarget) {
+  const content = await readRecord(documents, mrFilename(target), MR_FILE_MAX_BYTES)
+  if (content !== null) parseMrFile(content, target)
+  return content
+}
+
+async function readBattles(documents: string, target: MrTarget) {
+  const content = await readRecord(documents, mrBattleFilename(target), MR_BATTLE_FILE_MAX_BYTES)
+  if (content !== null) parseBattleFile(content, target)
+  return content
+}
+
+async function saveHistory(documents: string, expected: string | null, content: string, target?: MrTarget) {
+  parseMrFile(content, target)
+  const path = await historyPath(documents, true, mrFilename(target))
   // The exclusive staging file doubles as a lock across local development/preview servers.
   const staging = path + '.tmp'
   const file = await open(staging, 'wx', 0o600).catch(error => {
@@ -71,7 +84,7 @@ async function saveHistory(documents: string, expected: string | null, content: 
       await file.writeFile(content)
       await file.sync()
     } finally { await file.close() }
-    if (await readHistory(documents) !== expected) throw new MrStorageError('conflict')
+    if (await readHistory(documents, target) !== expected) throw new MrStorageError('conflict')
     await rename(staging, path)
   } catch (error) {
     await unlink(staging).catch(() => {})
@@ -128,14 +141,20 @@ export function createMrHistoryMiddleware(documents = process.env.OD_LAB_TEST_DO
       }
       body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks, length)))
     } catch { return reply(400) }
-    const reading = body?.action === 'read' && Object.keys(body).length === 1
-    const saving = body?.action === 'save' && Object.keys(body).length === 3
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return reply(400)
+    const target = body.target
+    if (target !== undefined && !isMrTarget(target)) return reply(400)
+    const fieldCount = Object.keys(body).length - (target === undefined ? 0 : 1)
+    const reading = body.action === 'read' && fieldCount === 1
+    const readingBattles = body.action === 'readBattles' && target !== undefined && fieldCount === 1
+    const saving = body.action === 'save' && fieldCount === 3
       && (body.expected === null || typeof body.expected === 'string') && typeof body.content === 'string'
-    if (!reading && !saving) return reply(400)
+    if (!reading && !readingBattles && !saving) return reply(400)
     try {
       documents ??= await documentsPath()
-      if (reading) return reply(200, await readHistory(documents))
-      await saveHistory(documents, body.expected, body.content)
+      if (reading) return reply(200, await readHistory(documents, target))
+      if (readingBattles) return reply(200, await readBattles(documents, target))
+      await saveHistory(documents, body.expected, body.content, target)
       reply(200, body.content)
     } catch (error) {
       if (error instanceof MrStorageError && error.code === 'conflict') return reply(409)
