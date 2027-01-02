@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import { chartTextWidth } from '../lib/chartTextWidth'
 import { timestampLabel } from '../lib/dateTime'
 import { sampleSurveyBarAxis } from '../lib/sampleSurveyBarChart'
-import { getSteamPlayerCountJstDate, STEAM_PLAYER_COUNT_SLOT_MS } from '../lib/steamPlayerCount'
+import { getSteamPlayerCountJstDate, steamTrendSegments } from '../lib/steamPlayerCount'
 import type { SteamPlayerCountHourlyRow, SteamPlayerCountObservation } from '../types/steamPlayerCount'
 
 const integerFormat = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 0 })
@@ -133,12 +133,7 @@ export function SteamPlayerCountTrendChart({ observations }: { observations: rea
   const x = (value: number) => firstTime === lastTime ? (chart.left + chart.right) / 2
     : chart.left + (value - firstTime) / (lastTime - firstTime) * (chart.right - chart.left)
   const points = rows.map(row => ({ row, time: Date.parse(row.observedAt), x: x(Date.parse(row.observedAt)), y: chart.y(row.playerCount) }))
-  const segments: (typeof points)[] = []
-  for (const point of points) {
-    const previous = segments.at(-1)?.at(-1)
-    if (!previous || Math.floor(point.time / STEAM_PLAYER_COUNT_SLOT_MS) !== Math.floor(previous.time / STEAM_PLAYER_COUNT_SLOT_MS) + 1) segments.push([point])
-    else segments.at(-1)!.push(point)
-  }
+  const segments = steamTrendSegments(points)
   const selectedPoint = points[selectedIndex]
   const tickCount = Math.min(rows.length, width < 440 ? 3 : 5)
   const tickIndices = [...new Set(Array.from({ length: tickCount }, (_, index) => tickCount === 1 ? 0

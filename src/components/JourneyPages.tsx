@@ -1,10 +1,18 @@
 import { ARCHIVE, ARCHIVE_NAV_GROUPS, HOME, TOOLS } from '../lib/navigation'
 import { ElementLocationCopyButton } from './ElementLocationCopyButton'
+import { SteamHome } from './SteamHome'
 import './JourneyPages.css'
 
 const TOOLS_TITLE = 'ツール一覧'
 
 export function HomePage() {
+  return <div className="home-layout">
+    <HomeTools />
+    <SteamHome />
+  </div>
+}
+
+function HomeTools() {
   return <nav className="home-tools" aria-labelledby="home-tools-title">
     <div className="directory-heading">
       <h2 id="home-tools-title">{TOOLS_TITLE}</h2>

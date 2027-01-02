@@ -2,7 +2,7 @@ import { useMemo, useState, type CSSProperties } from 'react'
 import { timestampLabel } from '../lib/dateTime'
 import { ARCHIVE, HOME, STEAM_PLAYER_COUNT_PAGE_TITLE } from '../lib/navigation'
 import {
-  buildSteamPlayerCountHourlyComparison, filterSteamPlayerCountObservations, resolveSteamPlayerCountTimeWindow,
+  buildSteamPlayerCountHourlyComparison, filterSteamPlayerCountObservations, resolveSteamPlayerCountTimeWindow, STEAM_PLAYER_COUNT_STALE_MS,
 } from '../lib/steamPlayerCount'
 import { steamPlayerCountComparisonAppIds, type SteamPlayerCountComparisonEntry, type SteamPlayerCountComparisonState } from '../lib/steamPlayerCountComparisonFeed'
 import { steamPlayerCountGameLabel, steamPlayerCountGameStyle } from '../lib/steamPlayerCountGameColors'
@@ -32,7 +32,6 @@ const COMPARISON_TABS = [['hourly', '時間帯比較'], ['summary', '期間比�
 type SingleTab = (typeof SINGLE_TABS)[number][0]
 type Tab = SingleTab | (typeof COMPARISON_TABS)[number][0]
 const CONDITIONS_TITLE = '表示条件'
-const staleAfterMs = 90 * 60 * 1000
 
 function SteamPlayerCountTable({ rows }: { rows: readonly SteamPlayerCountHourlyRow[] }) {
   return <div className="data-table-scroll steam-player-count-table-scroll" role="region" aria-label="時間帯別の集計" tabIndex={0}>
@@ -50,12 +49,13 @@ function SteamPlayerCountTable({ rows }: { rows: readonly SteamPlayerCountHourly
   </div>
 }
 
-export function SteamPlayerCountPage({ initialAppIds = [DEFAULT_STEAM_PLAYER_COUNT_GAME.appId] }: {
+export function SteamPlayerCountPage({ initialAppIds = [DEFAULT_STEAM_PLAYER_COUNT_GAME.appId], initialTab = 'hourly' }: {
   initialAppIds?: readonly SteamPlayerCountAppId[]
+  initialTab?: 'hourly' | 'trend'
 } = {}) {
   const [appIds, setAppIds] = useState(() => steamPlayerCountComparisonAppIds(initialAppIds))
   const [dayType, setDayType] = useState<SteamPlayerCountDayType>('all')
-  const [tab, setTab] = useState<Tab>('hourly')
+  const [tab, setTab] = useState<Tab>(appIds.length === 1 ? initialTab : 'hourly')
   const [hourlyView, setHourlyView] = useState<SteamHourlyView>('chart')
   const [selection, setSelection] = useState<SteamPlayerCountRangeSelection>('24h')
   const [scale, setScale] = useState<SteamComparisonScale>('people')
@@ -65,7 +65,7 @@ export function SteamPlayerCountPage({ initialAppIds = [DEFAULT_STEAM_PLAYER_COU
   const entry = game ? state.entries[0] : undefined
   const publications = state.entries.map(item => {
     const lastObservedAt = item.publication.manifest.days.map(day => day.lastObservedAt).sort().at(-1)
-    return { entry: item, lastObservedAt, stale: !!lastObservedAt && state.now.getTime() - Date.parse(lastObservedAt) > staleAfterMs }
+    return { entry: item, lastObservedAt, stale: !!lastObservedAt && state.now.getTime() - Date.parse(lastObservedAt) > STEAM_PLAYER_COUNT_STALE_MS }
   })
   const bundledLabels = publications.filter(item => item.entry.publication.source === 'bundled').map(item => steamPlayerCountGameLabel(item.entry.game.appId)).join('・')
   const staleLabels = publications.filter(item => item.stale).map(item => steamPlayerCountGameLabel(item.entry.game.appId)).join('・')

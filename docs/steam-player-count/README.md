@@ -12,6 +12,15 @@ Steam版の格闘ゲーム5作品の同時接続数を定期観測し、ゲー�
 
 対象、API URL、保存先の定義は`src/lib/steamPlayerCountGames.ts`を共用する。SF6の既存履歴は維持し、追加作品は収集開始後の観測だけを蓄積する。
 
+## ホームの同時接続数
+
+[ホーム](../../src/components/SteamHome.tsx)はツール一覧の右にStreet Fighter 6の最終観測人数と観測日時（日本時間）を表示する。画面幅820px以下では一覧の下に置く。90分を超えた記録には警告を表示する。未取得・読込失敗・同梱データ・更新確認失敗と実測0人を区別する。
+
+- [読込処理](../../src/lib/steamHome.ts)はSF6の公開履歴だけを初回、表示中5分ごと、タブ復帰時に確認する。更新に失敗した場合は前回の確認済みデータを保持する。ホームからSteam APIを呼び出さない。
+- [折れ線グラフ](../../src/components/SteamHomeTrend.tsx)は確認時点までの直近24時間を表示する。詳細ページと同様に15分区間ごとの最初の観測を使い、欠測をまたぐ線は引かない。人数欄は最後の実測値なので、同一区間の追加観測や長期欠測時にはグラフの末尾と異なることがある。
+- 「詳細」は `#steam-player-count/sf6` からSF6の「観測推移」を開く。保管庫の `#steam-player-count` は従来どおりSF6の「時間帯比較」を開く。どちらからも5作品を選択・比較できる。
+- コピーする場所は `〈ホーム / Steam同時接続数〉` と `〈ホーム / Steam同時接続数 / 観測推移〉`。SF6の推移を[PNGで保存](../chart-image/README.md#実装状況と確認)できる。
+
 ## 出典と時刻
 
 - [Steam公式GetNumberOfCurrentPlayers](https://partner.steamgames.com/doc/webapi/ISteamUserStats#GetNumberOfCurrentPlayers)を使用する。

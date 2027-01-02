@@ -8,8 +8,22 @@ export const STEAM_PLAYER_COUNT_APP_ID = 1364780
 export const STEAM_PLAYER_COUNT_SCHEMA_VERSION = 1
 export const STEAM_PLAYER_COUNT_SOURCE_URL = 'https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid=1364780'
 export const STEAM_PLAYER_COUNT_SLOT_MS = 15 * 60 * 1000
+export const STEAM_PLAYER_COUNT_STALE_MS = 90 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000
+
+/** Split sorted plot points at missing observation slots, keeping isolated observations. */
+export function steamTrendSegments<T extends { time: number }>(points: readonly T[]): T[][] {
+  const segments: T[][] = []
+  for (const point of points) {
+    const segment = segments.at(-1)
+    const previous = segment?.at(-1)
+    if (segment && previous && Math.floor(point.time / STEAM_PLAYER_COUNT_SLOT_MS) === Math.floor(previous.time / STEAM_PLAYER_COUNT_SLOT_MS) + 1) {
+      segment.push(point)
+    } else segments.push([point])
+  }
+  return segments
+}
 
 function invalid(field: string): never { throw new Error(`Steam同時接続数データの形式が正しくありません（${field}）。`) }
 function record(value: unknown, keys: string[], field: string): Record<string, unknown> {

@@ -27,7 +27,7 @@ type ControllerOptions = {
 }
 
 const feeds = new Map<SteamPlayerCountAppId, SteamPlayerCountFeed>()
-function sharedFeed(appId: SteamPlayerCountAppId): SteamPlayerCountFeed {
+export function sharedSteamPlayerCountFeed(appId: SteamPlayerCountAppId): SteamPlayerCountFeed {
   let feed = feeds.get(appId)
   if (!feed) { feed = createSteamPlayerCountFeed({ appId }); feeds.set(appId, feed) }
   return feed
@@ -69,7 +69,7 @@ export function initialSteamPlayerCountComparisonState(selection: SteamPlayerCou
 export function createSteamPlayerCountComparisonController(appIds: readonly SteamPlayerCountAppId[],
   onChange: (state: SteamPlayerCountComparisonState) => void, initialSelection: SteamPlayerCountRangeSelection = '24h', options: ControllerOptions = {}) {
   const ids = steamPlayerCountComparisonAppIds(appIds)
-  const sources = ids.map(appId => ({ game: getSteamPlayerCountGame(appId), feed: (options.createFeed ?? sharedFeed)(appId) }))
+  const sources = ids.map(appId => ({ game: getSteamPlayerCountGame(appId), feed: (options.createFeed ?? sharedSteamPlayerCountFeed)(appId) }))
   const clock = options.now ?? (() => new Date())
   let selection = parseSteamPlayerCountRangeSelection(initialSelection), version = 0, active = true
   let state = initialSteamPlayerCountComparisonState(selection, clock())

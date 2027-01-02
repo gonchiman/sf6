@@ -24,7 +24,6 @@ const pages = {
   'rank-distribution': page(async () => (await import('./RankDistributionPage')).RankDistributionPage),
   'legend-analysis': page(async () => (await import('./LegendAnalysisPage')).LegendAnalysisPage),
   'legend-analysis-2': page(async () => (await import('./LegendPlayersPage')).LegendPlayersPage),
-  'steam-player-count': page(async () => (await import('./SteamPlayerCountPage')).SteamPlayerCountPage),
   'new-account-observation': page(async () => (await import('./NewAccountObservationPage')).NewAccountObservationPage),
   'parallel-fetch-test': page(async () => (await import('./ParallelFetchTestPage')).ParallelFetchTestPage),
   'fetch-interval-test': page(async () => (await import('./FetchIntervalTestPage')).FetchIntervalTestPage),
@@ -33,6 +32,7 @@ const pages = {
 }
 
 const CharactersPage = lazy(async () => ({ default: (await import('./CharactersPage')).CharactersPage }))
+const SteamPlayerCountPage = lazy(async () => ({ default: (await import('./SteamPlayerCountPage')).SteamPlayerCountPage }))
 const BalanceAdjustmentPages = lazy(async () => ({
   default: (await import('./BalanceAdjustmentPages')).BalanceAdjustmentPages,
 }))
@@ -42,6 +42,9 @@ export default function ArchivedPage({ route, onRouteChange }: {
   onRouteChange: () => void
 }) {
   switch (route.page) {
+    case 'steam-player-count':
+      return <SteamPlayerCountPage key={route.trendGame?.key ?? 'default'}
+        initialAppIds={route.trendGame && [route.trendGame.appId]} initialTab={route.trendGame ? 'trend' : 'hourly'} />
     case 'characters':
       return <CharactersPage characterId={route.characterId}
         onCharacterChange={id => { window.location.hash = characterHash(id) }} />

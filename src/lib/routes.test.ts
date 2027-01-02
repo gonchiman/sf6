@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { APP_NAV_ITEMS, ARCHIVE_ITEMS, menuPage } from './navigation.ts'
-import { balanceAdjustmentDetailHash, characterHash, parseHashRoute } from './routes.ts'
+import { balanceAdjustmentDetailHash, characterHash, parseHashRoute, steamTrendHash } from './routes.ts'
+import { STEAM_PLAYER_COUNT_GAMES } from './steamPlayerCountGames.ts'
+
+test('ホームの詳細は選択作品の推移を開き、保管庫の通常リンクは初期表示を変えない', () => {
+  for (const game of STEAM_PLAYER_COUNT_GAMES) {
+    assert.deepEqual(parseHashRoute(steamTrendHash(game)), { page: 'steam-player-count', trendGame: game })
+  }
+  assert.deepEqual(parseHashRoute('#steam-player-count'), { page: 'steam-player-count' })
+  assert.deepEqual(parseHashRoute('#steam-player-count/unknown'), { page: 'home' })
+})
 
 test('取得間隔テストの直接URLを既存の並列取得テストと区別する', () => {
   assert.deepEqual(parseHashRoute('#fetch-interval-test'), { page: 'fetch-interval-test' })
