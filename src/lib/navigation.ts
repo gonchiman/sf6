@@ -1,4 +1,6 @@
-export const APP_TITLE = 'リュウ研究室'
+export const APP_FIGHTER = 'リュウ'
+export const APP_NAME = '研究室'
+export const APP_TITLE = APP_FIGHTER + APP_NAME
 export const STEAM_PLAYER_COUNT_PAGE_TITLE = 'Steam同時接続数'
 
 function link<Id extends string>(id: Id, label: string, title = label) {
@@ -6,13 +8,13 @@ function link<Id extends string>(id: Id, label: string, title = label) {
 }
 
 export const HOME = link('home', 'ホーム')
-export const TOPICS = [
+export const TOOLS = [
   link('mr-progress', 'MR推移'),
   link('skill-progress', 'スキルの可視化'),
   link('hadoken-lab', '波動拳の研究'),
 ] as const
 export const ARCHIVE = link('archive', '保管庫')
-export const APP_NAV_ITEMS = [HOME, ...TOPICS, ARCHIVE] as const
+export const APP_NAV_ITEMS = [HOME, ...TOOLS, ARCHIVE] as const
 
 // Keep the original hash of each page when moving it in or out of the archive.
 export const ARCHIVE_NAV_GROUPS = [
@@ -54,7 +56,6 @@ export const ARCHIVE_NAV_GROUPS = [
 export const ARCHIVE_ITEMS = ARCHIVE_NAV_GROUPS.map(group => group.items).flat()
 export const ALL_PAGES = [...APP_NAV_ITEMS, ...ARCHIVE_ITEMS]
 
-export type Topic = (typeof TOPICS)[number]['id']
 export type MenuPage = (typeof APP_NAV_ITEMS)[number]['id']
 export type NavigationPage = (typeof ALL_PAGES)[number]['id']
 

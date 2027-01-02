@@ -1,10 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { APP_TITLE, ARCHIVE, HOME, menuPage, type NavigationPage } from '../lib/navigation'
+import { APP_FIGHTER, APP_NAME, APP_TITLE, ARCHIVE, HOME, menuPage, type NavigationPage } from '../lib/navigation'
 import { AppSidebar } from './AppSidebar'
 import { ElementLocationCopyButton } from './ElementLocationCopyButton'
 import '../navigation.css'
-
-const SIDEBAR_DRAWER_QUERY = '(max-width: 1140px)'
 
 type AppShellProps = {
   activePage: NavigationPage
@@ -40,44 +38,28 @@ export function AppShell({ activePage, title, children }: AppShellProps) {
   useEffect(() => {
     if (!sidebarOpen) return
 
-    const drawerMedia = window.matchMedia(SIDEBAR_DRAWER_QUERY)
-    if (!drawerMedia.matches) {
-      setSidebarOpen(false)
-      return
-    }
-
+    const toggle = sidebarToggleRef.current
     const previousOverflow = document.body.style.overflow
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       event.preventDefault()
       event.stopImmediatePropagation()
       setSidebarOpen(false)
-      window.requestAnimationFrame(() => sidebarToggleRef.current?.focus())
-    }
-    const handleDesktopChange = (event: MediaQueryListEvent) => {
-      if (event.matches) return
-      setSidebarOpen(false)
-      window.requestAnimationFrame(() => {
-        document.querySelector<HTMLAnchorElement>('.sidebar-nav-link.active')?.focus()
-      })
     }
 
     document.body.style.overflow = 'hidden'
     window.addEventListener('keydown', handleKeyDown, { capture: true })
-    drawerMedia.addEventListener('change', handleDesktopChange)
+    window.addEventListener('hashchange', closeSidebar)
     return () => {
       document.body.style.overflow = previousOverflow
       window.removeEventListener('keydown', handleKeyDown, { capture: true })
-      drawerMedia.removeEventListener('change', handleDesktopChange)
+      window.removeEventListener('hashchange', closeSidebar)
+      toggle?.focus({ preventScroll: true })
     }
   }, [sidebarOpen])
 
-  const closeSidebar = () => {
-    if (!sidebarOpen) return
+  function closeSidebar() {
     setSidebarOpen(false)
-    if (window.matchMedia(SIDEBAR_DRAWER_QUERY).matches) {
-      window.requestAnimationFrame(() => sidebarToggleRef.current?.focus())
-    }
   }
 
   return (
@@ -85,27 +67,29 @@ export function AppShell({ activePage, title, children }: AppShellProps) {
       <AppSidebar activePage={selected} open={sidebarOpen} onClose={closeSidebar} />
 
       <div className="app-main" inert={sidebarOpen ? true : undefined}>
-        <header className="mobile-topbar">
-          <button
-            ref={sidebarToggleRef}
-            className="sidebar-toggle"
-            type="button"
-            aria-controls="app-sidebar"
-            aria-expanded={sidebarOpen}
-            onClick={() => setSidebarOpen(true)}
-          >
-            <span className="sidebar-toggle-icon" aria-hidden="true"><i /><i /><i /></span>
-            <span>メニュー</span>
-          </button>
-          <span className="mobile-page-title">{APP_TITLE}</span>
-          <a className="mobile-brand-mark" href={HOME.href} aria-label={`${APP_TITLE} ホーム`}>6</a>
+        <header className="app-topbar">
+          <div className="app-topbar-navigation">
+            <button
+              ref={sidebarToggleRef}
+              className="sidebar-toggle"
+              type="button"
+              aria-label="メニュー"
+              aria-controls="app-sidebar"
+              aria-expanded={sidebarOpen}
+              onClick={() => setSidebarOpen(true)}
+            >
+              <span className="sidebar-toggle-icon" aria-hidden="true"><i /><i /><i /></span>
+              <span>MENU</span>
+            </button>
+            <a className="app-topbar-brand" href={HOME.href} aria-label={`${APP_TITLE} ${HOME.label}`}>
+              <small>{APP_FIGHTER}</small>
+              {APP_NAME}
+            </a>
+          </div>
+          <h1>{title}</h1>
         </header>
 
         <main className={archived ? 'app-content' : 'app-content journey-content'} id={activePage}>
-          <header className="page-header">
-            <h1>{title}</h1>
-            {activePage === 'home' && <ElementLocationCopyButton segments={[title]} />}
-          </header>
           {activePage !== 'home' && <div className="page-path">
             <nav aria-label="パンくず">
               <ol>

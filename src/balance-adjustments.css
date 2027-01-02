@@ -15,7 +15,7 @@
 .balance-adjustment-detail-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .balance-adjustment-back-link { justify-self: start; text-underline-offset: 3px; }
 .balance-adjustment-scope-filter { margin-bottom: 20px; }
-.balance-adjustment-content-panel { min-width: 0; scroll-margin-top: 16px; }
+.balance-adjustment-content-panel { min-width: 0; scroll-margin-top: calc(var(--app-topbar-height) + 16px); }
 .balance-adjustment-matrix-scroll { max-height: min(70vh, 720px); }
 .balance-adjustment-matrix-table { min-width: 600px; table-layout: fixed; }
 .balance-adjustment-matrix-category-column { width: 144px; }
@@ -61,7 +61,4 @@
 @media (max-width: 640px) {
   .balance-adjustment-scroll { scroll-padding-left: 140px; }
   .balance-adjustment-date-column, .balance-adjustment-character-column { width: 140px; }
-}
-@media (max-width: 1140px) {
-  .balance-adjustment-content-panel { scroll-margin-top: 68px; }
 }

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { AppShell } from './components/AppShell'
-import { ArchivePage, HomePage, TopicPage } from './components/JourneyPages'
+import { ArchivePage, HomePage, ToolPage } from './components/JourneyPages'
 import { ALL_PAGES } from './lib/navigation'
 import { parseHashRoute, type AppRoute } from './lib/routes'
 import './App.css'
@@ -14,7 +14,7 @@ function pageContent(route: AppRoute, updateRoute: () => void) {
     case 'mr-progress':
     case 'skill-progress':
     case 'hadoken-lab':
-      return <TopicPage topic={route.page} />
+      return <ToolPage />
     default:
       return <Suspense fallback={<p role="status">読み込み中…</p>}>
         <ArchivedPage route={route} onRouteChange={updateRoute} />

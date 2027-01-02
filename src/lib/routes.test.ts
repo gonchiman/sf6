@@ -60,7 +60,7 @@ test('月別使用率統計の直接URLを勝率統計と区別し、不正な�
   assert.deepEqual(parseHashRoute('#monthly-usage-rate-statistics/unknown'), { page: 'home' })
 })
 
-test('ハッシュなし・不明なURLはホーム、メニューには3テーマと保管庫を置く', () => {
+test('ハッシュなし・不明なURLはホーム、メニューには3つのツールと保管庫を置く', () => {
   for (const hash of ['', '#', '#home', '#home/', '#unknown', '#archive/unknown']) {
     assert.deepEqual(parseHashRoute(hash), { page: 'home' })
   }

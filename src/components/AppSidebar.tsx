@@ -1,4 +1,3 @@
-import { JourneyIcon } from './JourneyIcon'
 import { useEffect, useRef } from 'react'
 import { APP_NAV_ITEMS, APP_TITLE, HOME, type MenuPage } from '../lib/navigation'
 
@@ -51,30 +50,24 @@ export function AppSidebar({ activePage, open, onClose }: AppSidebarProps) {
         aria-label="メインナビゲーション"
       >
         <div className="sidebar-header">
-          <a className="site-brand" href={HOME.href} onClick={onClose} aria-label={`${APP_TITLE} ホーム`}>
-            <span className="brand-mark" aria-hidden="true">6</span>
-            <span className="brand-copy">
-              <span className="eyebrow">STREET FIGHTER 6</span>
-              <span className="brand-title">{APP_TITLE}</span>
-            </span>
+          <a className="site-brand" href={HOME.href} onClick={onClose} aria-label={`${APP_TITLE} ${HOME.label}`}>
+            {APP_TITLE}
           </a>
           <button ref={closeButtonRef} className="sidebar-close" type="button" onClick={onClose} aria-label="メニューを閉じる">
             <span aria-hidden="true">×</span>
           </button>
         </div>
 
-        <nav className="sidebar-nav" aria-label="メインページ">
+        <nav aria-label="メインページ">
           {APP_NAV_ITEMS.map(item => (
             <a
               key={item.id}
-              data-page={item.id}
-              className={`sidebar-nav-link ${item.id === activePage ? 'active' : ''}`}
+              className="sidebar-nav-link"
               href={item.href}
               aria-current={item.id === activePage ? 'page' : undefined}
               onClick={onClose}
             >
-              <JourneyIcon page={item.id} />
-              <span className="sidebar-nav-title">{item.label}</span>
+              {item.label}
             </a>
           ))}
         </nav>
@@ -84,8 +77,7 @@ export function AppSidebar({ activePage, open, onClose }: AppSidebarProps) {
         type="button"
         tabIndex={-1}
         onClick={onClose}
-        aria-hidden={!open}
-        aria-label="メニューを閉じる"
+        aria-hidden="true"
       />
     </>
   )

@@ -1,41 +1,41 @@
-import { ARCHIVE, ARCHIVE_ITEMS, ARCHIVE_NAV_GROUPS, HOME, TOPICS, type Topic } from '../lib/navigation'
+import { ARCHIVE, ARCHIVE_NAV_GROUPS, HOME, TOOLS } from '../lib/navigation'
 import { ElementLocationCopyButton } from './ElementLocationCopyButton'
-import { JourneyIcon, LinkArrow } from './JourneyIcon'
 import './JourneyPages.css'
 
+const TOOLS_TITLE = 'ツール一覧'
+
 export function HomePage() {
-  return <>
-    <div className="journey-cover">
-      <p className="journey-fighter">リュウ</p>
-      <p className="journey-goal">波動昇龍で<br />グランドマスターへ</p>
+  return <nav className="home-tools" aria-labelledby="home-tools-title">
+    <div className="directory-heading">
+      <h2 id="home-tools-title">{TOOLS_TITLE}</h2>
+      <ElementLocationCopyButton segments={[HOME.title, TOOLS_TITLE]} />
     </div>
-    <nav className="journey-topics" aria-label="研究テーマ">
-      {TOPICS.map(item => <a key={item.id} href={item.href}>
-        <JourneyIcon page={item.id} />
-        <span>{item.label}</span>
-        <LinkArrow />
-      </a>)}
-    </nav>
-    <a className="journey-archive" href={ARCHIVE.href}>
-      <JourneyIcon page={ARCHIVE.id} />
-      <span>{ARCHIVE.label}</span>
-      <span className="archive-count">{ARCHIVE_ITEMS.length}ページ</span>
-      <LinkArrow />
-    </a>
-  </>
+    <ul>
+      {TOOLS.map(tool => <li key={tool.id}>
+        <a href={tool.href}>{tool.label}</a>
+      </li>)}
+    </ul>
+    <div className="home-archive">
+      <a href={ARCHIVE.href}>{ARCHIVE.label}</a>
+    </div>
+  </nav>
 }
 
-export function TopicPage({ topic }: { topic: Topic }) {
-  return <div className="journey-pending">
-    <JourneyIcon page={topic} />
-    <span>準備中</span>
-  </div>
+export function ToolPage() {
+  return <p className="journey-pending">準備中</p>
+}
+
+function LinkArrow() {
+  return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M4 12h16m-6-6 6 6-6 6" />
+  </svg>
 }
 
 export function ArchivePage() {
   return <nav className="archive-directory" aria-label="保管庫のページ一覧">
     {ARCHIVE_NAV_GROUPS.map(group => <section key={group.label}>
-      <div className="archive-group-heading">
+      <div className="directory-heading">
         <h2>{group.label}</h2>
         <ElementLocationCopyButton segments={[HOME.label, ARCHIVE.label, group.label]} />
       </div>
