@@ -1,6 +1,4 @@
-export const APP_FIGHTER = 'リュウ'
-export const APP_NAME = '研究室'
-export const APP_TITLE = APP_FIGHTER + APP_NAME
+export const APP_TITLE = 'OVER DRIVE LAB'
 export const STEAM_PLAYER_COUNT_PAGE_TITLE = 'Steam同時接続数'
 
 function link<Id extends string>(id: Id, label: string, title = label) {

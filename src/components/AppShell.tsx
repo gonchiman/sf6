@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { APP_FIGHTER, APP_NAME, APP_TITLE, ARCHIVE, HOME, menuPage, type NavigationPage } from '../lib/navigation'
+import { APP_TITLE, ARCHIVE, HOME, menuPage, type NavigationPage } from '../lib/navigation'
+import { AppHomeLink } from './AppHomeLink'
 import { AppSidebar } from './AppSidebar'
 import { ElementLocationCopyButton } from './ElementLocationCopyButton'
 import '../navigation.css'
@@ -81,10 +82,7 @@ export function AppShell({ activePage, title, children }: AppShellProps) {
               <span className="sidebar-toggle-icon" aria-hidden="true"><i /><i /><i /></span>
               <span>MENU</span>
             </button>
-            <a className="app-topbar-brand" href={HOME.href} aria-label={`${APP_TITLE} ${HOME.label}`}>
-              <small>{APP_FIGHTER}</small>
-              {APP_NAME}
-            </a>
+            <AppHomeLink activePage={selected} />
           </div>
           <h1>{title}</h1>
         </header>

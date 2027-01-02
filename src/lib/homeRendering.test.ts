@@ -20,6 +20,8 @@ test('ホームにはツール一覧と保管庫へのリンクを表示し、�
   }))
   assert.equal(html.match(/<h1\b/g)?.length, 1)
   assert.match(html, /<h1>ホーム<\/h1>/)
+  assert.equal(html.match(/aria-label="OVER DRIVE LAB ホーム"/g)?.length, 2)
+  assert.equal(html.match(/<img [^>]*src="[^"]*\/over-drive-lab\.svg"/g)?.length, 2)
   assert.match(html, /aria-controls="app-sidebar" aria-expanded="false"/)
   assert.equal(html.match(/の場所をコピー"/g)?.length, 1)
   assert.match(html, /aria-label="ホーム \/ ツール一覧の場所をコピー"/)

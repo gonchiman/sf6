@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { APP_NAV_ITEMS, APP_TITLE, HOME, type MenuPage } from '../lib/navigation'
+import { APP_NAV_ITEMS, type MenuPage } from '../lib/navigation'
+import { AppHomeLink } from './AppHomeLink'
 
 type AppSidebarProps = {
   activePage: MenuPage
@@ -50,9 +51,7 @@ export function AppSidebar({ activePage, open, onClose }: AppSidebarProps) {
         aria-label="メインナビゲーション"
       >
         <div className="sidebar-header">
-          <a className="site-brand" href={HOME.href} onClick={onClose} aria-label={`${APP_TITLE} ${HOME.label}`}>
-            {APP_TITLE}
-          </a>
+          <AppHomeLink activePage={activePage} onClick={onClose} />
           <button ref={closeButtonRef} className="sidebar-close" type="button" onClick={onClose} aria-label="メニューを閉じる">
             <span aria-hidden="true">×</span>
           </button>
