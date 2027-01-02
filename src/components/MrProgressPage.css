@@ -1,0 +1,67 @@
+#mr-progress > .page-path { margin-bottom: 12px; }
+.mr-progress { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; font-variant-numeric: tabular-nums; }
+.mr-progress section { min-width: 0; }
+.mr-progress .directory-heading { flex-wrap: wrap; gap: 2px 12px; }
+.mr-fields, .mr-range, .mr-character, .mr-range-bounds, .mr-range label, .mr-actions,
+.mr-foot, .mr-source, .mr-dialog-actions { display: flex; align-items: center; gap: 8px; }
+.mr-fields { flex-wrap: wrap; gap: 6px 24px; padding: 10px 10px 0; font-size: 13px; }
+.mr-range { flex-wrap: wrap; }
+.mr-character strong { font-size: 14px; font-weight: 600; }
+.mr-fields span, .mr-score, .mr-foot, .mr-dialog-actions span { color: var(--text-muted); }
+.mr-range :is(input,select), .mr-dialog :is(button,input,textarea) {
+  border: 1px solid var(--border-strong);
+  border-radius: 0;
+  background: var(--surface);
+  color: var(--text);
+  padding: 5px 8px;
+  font: inherit;
+  min-height: 34px;
+}
+.mr-range select { min-width: 136px; cursor: pointer; }
+.mr-range input { width: 80px; text-align: right; }
+.mr-range-bounds label { gap: 4px; white-space: nowrap; }
+.mr-source { margin-left: auto; font-size: 12px; }
+.mr-source button {
+  border: 0; color: var(--link); text-decoration: underline; text-underline-offset: 3px;
+  background: none; padding: 0 2px; min-height: 30px; cursor: pointer;
+}
+.mr-actions { margin-left: auto; gap: 2px; flex-wrap: wrap; }
+.mr-score { font-size: 12px; }
+.mr-plot { min-width: 0; margin-top: 8px; }
+.mr-plot svg, .mr-export > svg { display: block; max-width: 100%; height: auto; }
+.mr-foot { flex-wrap: wrap; justify-content: space-between; border-top: 1px solid var(--border); padding: 9px 4px 0; font-size: 11px; }
+.mr-dialog { --collection-history-width: 1010px; }
+.mr-input { --collection-history-width: 565px; }
+.mr-dialog form, .mr-export {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  gap: 12px;
+  overflow: auto;
+  padding: 4px;
+  overflow-wrap: anywhere;
+}
+.mr-export > svg { max-height: max(160px, calc(100dvh - 272px)); justify-self: center; }
+.mr-dialog label { display: grid; gap: 6px; font-size: 13px; }
+.mr-dialog :is(input,textarea) { min-width: 0; width: 100%; }
+.mr-dialog textarea { resize: vertical; }
+.mr-dialog-actions { justify-content: flex-end; flex-wrap: wrap; }
+.mr-dialog-actions span { font-size: 12px; margin-right: auto; }
+.mr-dialog button { cursor: pointer; }
+.mr-dialog button:enabled:hover { background: var(--surface-hover); }
+.mr-progress button:disabled { cursor: default; opacity: .5; }
+.mr-progress [role="alert"] { color: #9b2929; font-size: 13px; margin: 0; }
+
+@media (max-width: 760px), (pointer: coarse) {
+  .mr-range :is(input,select), .mr-dialog :is(button,input,textarea), .mr-source button { min-height: 44px; }
+  .mr-range :is(input,select), .mr-dialog :is(input,textarea) { font-size: 16px; }
+}
+@media (max-width: 640px) {
+  .mr-fields { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; padding: 4px 4px 0; }
+  .mr-range { grid-row: 2; grid-column: 1 / -1; }
+  .mr-progress .directory-heading { padding-inline: 8px 4px; gap: 0 6px; }
+  .mr-character, .mr-range-bounds, .mr-source { gap: 4px; }
+  .mr-score, .mr-source { font-size: 11px; }
+  .mr-actions { gap: 0; }
+  .mr-foot { padding-inline: 0; }
+}

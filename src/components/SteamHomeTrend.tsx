@@ -7,6 +7,7 @@ import { getSteamPlayerCountJstDate, resolveSteamPlayerCountTimeWindow, steamTre
 import { steamPlayerCountPeopleAxis } from '../lib/steamPlayerCountChartAxis'
 import { steamPlayerCountGameLabel, steamPlayerCountGameStyle } from '../lib/steamPlayerCountGameColors'
 import { SeriesMarker } from './CharacterSeriesKey'
+import { ChartSaveButton } from './ChartSaveButton'
 import { ElementLocationCopyButton } from './ElementLocationCopyButton'
 import { steamPlayerCountNumber, useChartWidth } from './SteamPlayerCountCharts'
 
@@ -94,13 +95,7 @@ export function SteamHomeTrend({ item, now, parentLocation }: TrendProps & { par
   return <section id="steam-home-trend" className="steam-home-trend" aria-labelledby="steam-home-trend-title">
     <div className="steam-home-trend-heading">
       <h3 id="steam-home-trend-title">{trendTitle}<span>{period}</span></h3>
-      <button type="button" className="output-icon-button" disabled={!available || saving} aria-busy={saving}
-        aria-label="画像を保存" onClick={save}>
-        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
-          strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
-        </svg>
-      </button>
+      <ChartSaveButton disabled={!available} saving={saving} onSave={save} />
       <ElementLocationCopyButton segments={[...parentLocation, trendTitle]} />
     </div>
     {failed && <div role="alert" className="steam-home-warning">画像を保存できませんでした。</div>}

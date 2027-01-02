@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { AppShell } from './components/AppShell'
 import { ArchivePage, HomePage, ToolPage } from './components/JourneyPages'
+import { MrProgressPage } from './components/MrProgressPage'
 import { ALL_PAGES } from './lib/navigation'
 import { parseHashRoute, type AppRoute } from './lib/routes'
 import './App.css'
@@ -11,7 +12,7 @@ function pageContent(route: AppRoute, updateRoute: () => void) {
   switch (route.page) {
     case 'home': return <HomePage />
     case 'archive': return <ArchivePage />
-    case 'mr-progress':
+    case 'mr-progress': return <MrProgressPage />
     case 'skill-progress':
     case 'hadoken-lab':
       return <ToolPage />

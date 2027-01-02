@@ -6,8 +6,9 @@ function link<Id extends string>(id: Id, label: string, title = label) {
 }
 
 export const HOME = link('home', 'ホーム')
+export const MR_PROGRESS = link('mr-progress', 'MR推移')
 export const TOOLS = [
-  link('mr-progress', 'MR推移'),
+  MR_PROGRESS,
   link('skill-progress', 'スキルの可視化'),
   link('hadoken-lab', '波動拳の研究'),
 ] as const
