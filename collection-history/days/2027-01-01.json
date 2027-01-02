@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "date": "2027-01-01",
-  "checkedAt": "2027-01-01T23:37:01.449Z",
+  "checkedAt": "2027-01-02T06:13:06.858Z",
   "slots": [
     {
       "scheduledAt": "2027-01-01T00:07:00.000Z",
@@ -3768,23 +3768,78 @@
       "games": [
         {
           "appId": 1364780,
-          "status": "pending"
+          "status": "published",
+          "runId": "53217323832",
+          "attempt": 1,
+          "observedAt": "2027-01-01T23:37:10.539Z"
         },
         {
           "appId": 1778820,
-          "status": "pending"
+          "status": "published",
+          "runId": "53217323832",
+          "attempt": 1,
+          "observedAt": "2027-01-01T23:37:10.597Z"
         },
         {
           "appId": 1384160,
-          "status": "pending"
+          "status": "published",
+          "runId": "53217323832",
+          "attempt": 1,
+          "observedAt": "2027-01-01T23:37:10.657Z"
         },
         {
           "appId": 2157560,
-          "status": "pending"
+          "status": "published",
+          "runId": "53217323832",
+          "attempt": 1,
+          "observedAt": "2027-01-01T23:37:10.695Z"
         },
         {
           "appId": 1498570,
-          "status": "pending"
+          "status": "published",
+          "runId": "53217323832",
+          "attempt": 1,
+          "observedAt": "2027-01-01T23:37:10.722Z"
+        }
+      ]
+    },
+    {
+      "scheduledAt": "2027-01-01T23:52:00.000Z",
+      "games": [
+        {
+          "appId": 1364780,
+          "status": "published",
+          "runId": "53218983918",
+          "attempt": 1,
+          "observedAt": "2027-01-01T23:52:09.655Z"
+        },
+        {
+          "appId": 1778820,
+          "status": "published",
+          "runId": "53218983918",
+          "attempt": 1,
+          "observedAt": "2027-01-01T23:52:09.719Z"
+        },
+        {
+          "appId": 1384160,
+          "status": "published",
+          "runId": "53218983918",
+          "attempt": 1,
+          "observedAt": "2027-01-01T23:52:09.769Z"
+        },
+        {
+          "appId": 2157560,
+          "status": "published",
+          "runId": "53218983918",
+          "attempt": 1,
+          "observedAt": "2027-01-01T23:52:09.913Z"
+        },
+        {
+          "appId": 1498570,
+          "status": "published",
+          "runId": "53218983918",
+          "attempt": 1,
+          "observedAt": "2027-01-01T23:52:10.052Z"
         }
       ]
     }
