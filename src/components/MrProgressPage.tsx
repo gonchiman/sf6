@@ -1,15 +1,16 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { HOME, MR_PROGRESS } from '../lib/navigation'
 import {
-  editMatchRange, matchNumber, mrMatchPage, parseMrHistory, recentMatchCounts, resolveMatchRange, sampleMrHistory, selectMrSeries,
+  editMatchRange, matchNumber, mrMatchPage, recentMatchCounts, resolveMatchRange, sampleMrHistory, selectMrSeries,
   type MatchRange, type MrHistory,
 } from '../lib/mrProgress'
-import { CollectionHistoryDialog } from './CollectionHistoryDialog'
 import { ContentTabs } from './ContentTabs'
 import { ElementLocationCopyButton } from './ElementLocationCopyButton'
 import { matchRangeLabel, MrProgressChart } from './MrProgressChart'
 import { MrProgressExport } from './MrProgressExport'
 import { MrProgressTable } from './MrProgressTable'
+import { MrRatingInput } from './MrRatingInput'
+import { useMrRecording } from './useMrRecording'
 import { useChartWidth } from './SteamPlayerCountCharts'
 import './MrProgressPage.css'
 
@@ -61,41 +62,19 @@ function MatchRangePicker({ range, total, onChange }: {
   </div>
 }
 
-function RatingInput({ history, onShow, onClose }: {
-  history: MrHistory; onShow: (history: MrHistory) => void; onClose: () => void
-}) {
-  const [error, setError] = useState('')
-  return <CollectionHistoryDialog title="ケンのMRを入力" className="mr-dialog mr-input" onClose={onClose}>
-    <form onSubmit={event => {
-      event.preventDefault()
-      const input = new FormData(event.currentTarget).get('ratings')
-      try {
-        onShow({ values: parseMrHistory(String(input)), isSample: false })
-      } catch (err) {
-        setError(err instanceof Error ? err.message : '入力値を確認してください。')
-      }
-    }}>
-      <label>開始時のMR、各試合後のMR（古い順・空白または改行区切り）
-        <textarea name="ratings" autoComplete="off" spellCheck={false} rows={6} required
-          placeholder="1500 1508 1501 1510" defaultValue={history.isSample ? '' : history.values.join(' ')}
-          onChange={() => setError('')} />
-      </label>
-      {error && <p role="alert">{error}</p>}
-      <div className="mr-dialog-actions">
-        <span>この画面でのみ使用・保存なし</span>
-        {!history.isSample && <button type="button" onClick={() => onShow(sampleMrHistory)}>架空データに戻す</button>}
-        <button type="submit">表示する</button>
-      </div>
-    </form>
-  </CollectionHistoryDialog>
-}
-
 export function MrProgressPage() {
   const [history, setHistory] = useState(sampleMrHistory)
   const [editing, setEditing] = useState(false)
   const [range, setRange] = useState<MatchRange>('all')
   const [view, setView] = useState<View>('chart')
   const [page, setPage] = useState<number>()
+  const show = useCallback((next: MrHistory) => {
+    setHistory(next)
+    setRange('all')
+    setPage(undefined)
+  }, [])
+  const recording = useMrRecording(show)
+  const source = history.isSample ? '架空データ' : recording.saved === history ? '保存済み' : '入力データ'
   const total = history.values.length - 1
   const series = useMemo(() => selectMrSeries(history, range), [history, range])
   const { ref, width } = useChartWidth(view === 'chart')
@@ -122,10 +101,17 @@ export function MrProgressPage() {
         <div className="mr-character"><span>キャラ</span><strong>ケン</strong></div>
         <MatchRangePicker range={range} total={total} onChange={changeRange} />
         <div className="mr-source">
-          <span>{history.isSample ? '架空データ' : '入力データ'}（{matchNumber(total)}戦）</span>
-          <button type="button" aria-haspopup="dialog" onClick={() => setEditing(true)}>MR入力</button>
+          <span aria-live="polite">{source}（{matchNumber(total)}戦）</span>
+          {recording.folders && <button type="button" onClick={recording.choose} disabled={recording.busy}>
+            {recording.store ? '保存先を変更' : '保存先を選択'}
+          </button>}
+          {(recording.store || recording.error) && <button type="button" onClick={recording.refresh} disabled={recording.busy}>
+            {recording.folders && recording.error?.code === 'permission' ? '再許可' : '再読み込み'}
+          </button>}
+          <button type="button" disabled={recording.busy} aria-haspopup="dialog" onClick={() => setEditing(true)}>MR入力</button>
         </div>
       </div>
+      {recording.error && !editing && <p role="alert">{recording.error.message}</p>}
     </section>
     <section aria-labelledby="mr-output">
       <div className="directory-heading mr-output-heading">
@@ -151,9 +137,8 @@ export function MrProgressPage() {
         </>}
       </div>
     </section>
-    {editing && <RatingInput history={history} onClose={() => setEditing(false)} onShow={next => {
-      setHistory(next)
-      changeRange('all')
+    {editing && <MrRatingInput history={history} recording={recording} onClose={() => setEditing(false)} onShow={next => {
+      show(next)
       setEditing(false)
     }} />}
   </div>

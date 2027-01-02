@@ -33,7 +33,7 @@
 .mr-range { flex-wrap: wrap; }
 .mr-character strong { font-size: 14px; font-weight: 600; }
 .mr-fields span, .mr-score, .mr-foot, .mr-dialog-actions span { color: var(--text-muted); }
-.mr-range :is(input,select), .mr-dialog :is(button,input,textarea) {
+.mr-range :is(input,select), .mr-dialog :is(button,input,textarea,select) {
   border: 1px solid var(--border-strong);
   border-radius: 0;
   background: var(--surface);
@@ -45,7 +45,7 @@
 .mr-range select { min-width: 136px; cursor: pointer; }
 .mr-range input { width: 80px; text-align: right; }
 .mr-range-bounds label { gap: 4px; white-space: nowrap; }
-.mr-source { margin-left: auto; font-size: 12px; }
+.mr-source { margin-left: auto; font-size: 12px; flex-wrap: wrap; justify-content: flex-end; }
 .mr-source button {
   border: 0; color: var(--link); text-decoration: underline; text-underline-offset: 3px;
   background: none; padding: 0 2px; min-height: 30px; cursor: pointer;
@@ -103,19 +103,25 @@
 .mr-dialog-actions span { font-size: 12px; margin-right: auto; }
 .mr-dialog button { cursor: pointer; }
 .mr-dialog button:enabled:hover { background: var(--surface-hover); }
+.mr-destination, .mr-edit-mode { font-size: 12px; color: var(--text-soft); }
+.mr-edit-mode, .mr-retry { display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; }
+.mr-dialog .mr-save { background: var(--link); border-color: var(--link); color: #fff; }
+.mr-dialog .mr-save:enabled:hover { background: #194e90; }
+.mr-progress section > [role="alert"] { padding: 6px 10px 0; }
 .mr-progress button:disabled { cursor: default; opacity: .5; }
 .mr-progress [role="alert"] { color: #9b2929; font-size: 13px; margin: 0; }
 
 @media (max-width: 760px), (pointer: coarse) {
   .mr-view-tabs .win-rates-button, .mr-pages button { min-height: 44px; min-width: 44px; }
-  .mr-range :is(input,select), .mr-dialog :is(button,input,textarea), .mr-source button { min-height: 44px; }
-  .mr-range :is(input,select), .mr-dialog :is(input,textarea) { font-size: 16px; }
+  .mr-range :is(input,select), .mr-dialog :is(button,input,textarea,select), .mr-source button { min-height: 44px; }
+  .mr-range :is(input,select), .mr-dialog :is(input,textarea,select) { font-size: 16px; }
 }
 @media (max-width: 640px) {
   .mr-fields { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; padding: 4px 4px 0; }
   .mr-range { grid-row: 2; grid-column: 1 / -1; }
   .mr-progress .directory-heading { padding-inline: 8px 4px; gap: 0 6px; }
   .mr-character, .mr-range-bounds, .mr-source { gap: 4px; }
+  .mr-source { gap: 0 8px; }
   .mr-score, .mr-source { font-size: 11px; }
   .mr-actions { gap: 0; }
   .mr-foot { padding-inline: 0; }

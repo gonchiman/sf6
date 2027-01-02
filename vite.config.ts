@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { mrHistoryPlugin } from './scripts/lib/mr-history-service.ts'
 
 // Keep the dev-only Node/Playwright graph out of Vite's bundled configuration.
 const parallelFetchServiceUrl = new URL('./scripts/lib/parallel-fetch-service.ts', import.meta.url).href
@@ -7,7 +8,7 @@ const parallelFetchCloudServiceUrl = new URL('./scripts/lib/parallel-fetch-cloud
 const sampleSurveyServiceUrl = new URL('./scripts/lib/sample-survey-service.ts', import.meta.url).href
 
 export default defineConfig(async ({ command, isPreview }) => ({
-  plugins: [react(), ...(command === 'serve' && !isPreview
+  plugins: [react(), mrHistoryPlugin(), ...(command === 'serve' && !isPreview
     ? [(await import(parallelFetchServiceUrl)).parallelFetchPlugin(),
       (await import(parallelFetchCloudServiceUrl)).parallelFetchCloudPlugin(),
       (await import(sampleSurveyServiceUrl)).sampleSurveyPlugin()] : [])],

@@ -16,6 +16,18 @@ test('MR推移は設定と単一の出力を並べ、画面と保存画像で同
   })
   t.after(() => server.close())
   const { MrProgressPage } = await server.ssrLoadModule('/src/components/MrProgressPage.tsx')
+  const { MrRatingInput } = await server.ssrLoadModule('/src/components/MrRatingInput.tsx')
+  const saved = { values: [1500, 1508, 1499], isSample: false }
+  const renderInput = (history: typeof saved, recording: object) =>
+    renderToStaticMarkup(createElement(MrRatingInput, { history, recording, onShow() {}, onClose() {} }))
+  const browser = renderInput({ values: [], isSample: true }, { folders: true })
+  assert.match(browser, /保存先を選択/)
+  assert.doesNotMatch(browser, /保存して表示|追加して保存/)
+  const registered = renderInput(saved, { saved, store: { label: 'OD LAB / MR推移 / ken.json' }, save() {} })
+  assert.match(registered, /ken.json.*試合を追加.*全試合を編集.*最終MR 1,499.*追加して保存/s)
+  assert.doesNotMatch(registered, /1500 1508 1499/)
+  const manual = renderInput(saved, { manual: true })
+  assert.match(manual, /記録を開く.*1500 1508 1499.*JSONを保存して表示/s)
   const { MrProgressChart } = await server.ssrLoadModule('/src/components/MrProgressChart.tsx')
   const html = renderToStaticMarkup(createElement(MrProgressPage))
   assert.match(html, /<h2[^>]*>設定<\/h2>.*表示範囲.*<h2[^>]*>出力<\/h2>/s)

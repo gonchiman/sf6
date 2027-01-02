@@ -65,15 +65,16 @@ function sampleRatings(): number[] {
 
 export const sampleMrHistory: MrHistory = { values: sampleRatings(), isSample: true }
 
-export function parseMrHistory(input: string): number[] {
+export function parseMrHistory(input: string, previous?: readonly number[]): number[] {
   const tokens = input.normalize('NFKC').trim().split(/\s+/)
-  if (tokens.length < 2) throw new Error('開始時のMRと、1試合以上の対戦後MRを入力してください。')
-  return tokens.map((token, index) => {
+  if (!previous && tokens.length < 2) throw new Error('開始時のMRと、1試合以上の対戦後MRを入力してください。')
+  const ratings = tokens.map((token, index) => {
     if (!/^(?:\d{1,4}|\d,\d{3})$/.test(token)) {
       throw new Error(`${index + 1}番目のMRを確認してください。数値は空白か改行で区切ります。`)
     }
     return Number(token.replace(',', ''))
   })
+  return previous ? [...previous, ...ratings] : ratings
 }
 
 export function resolveMatchRange(range: MatchRange, total: number) {
