@@ -1,12 +1,11 @@
 import type { Ref } from 'react'
-import { matchNumber, type MrProgressSeries } from '../lib/mrProgress'
+import { matchNumber, mrMatchRangeLabel, type MrProgressSeries } from '../lib/mrProgress'
 import { mrProgressPlot } from '../lib/mrProgressAxis'
 
 type Props = { series: MrProgressSeries; width: number; imageRef?: Ref<SVGSVGElement> }
 
 export function matchRangeLabel({ firstMatch, values }: MrProgressSeries) {
-  const last = firstMatch + values.length - 2
-  return firstMatch === last ? `${matchNumber(last)}戦目` : `${matchNumber(firstMatch)}〜${matchNumber(last)}戦目`
+  return mrMatchRangeLabel(firstMatch, firstMatch + values.length - 2)
 }
 
 export function MrProgressChart({ series, width, imageRef }: Props) {
@@ -21,7 +20,7 @@ export function MrProgressChart({ series, width, imageRef }: Props) {
     role="img" aria-label={`${title}・${source}・${range}`}
     fontFamily="Yu Gothic, YuGothic, Hiragino Kaku Gothic ProN, system-ui, sans-serif"
     fontSize={exporting || width < 435 ? 11 : 12} fill="#555" style={{ fontVariantNumeric: 'tabular-nums' }}>
-    {!exporting && <desc>{values.map((v, i) => `${i === 0 ? '開始時' : matchNumber(firstMatch + i - 1) + '戦目'} ${matchNumber(v)}`).join('、')}</desc>}
+    {!exporting && <desc>開始時 {matchNumber(values[0])}、終了時 {matchNumber(values.at(-1)!)}。試合ごとの値は表で確認できます。</desc>}
     {exporting && <g>
       <text x={width / 2} y={29} textAnchor="middle" fill="#222" fontSize={17} fontWeight="bold">{title}</text>
       <text x={width - 16} y={22} textAnchor="end" fill="#666">{source}</text>

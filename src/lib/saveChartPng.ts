@@ -5,7 +5,7 @@ export function chartPngFilename(filename: string): string {
   const stem = reserved ? '画像_' + clean : clean
   const encoder = new TextEncoder()
   if (encoder.encode(stem + '.png').length <= 240) return stem + '.png'
-  const suffix = stem.match(/(?:_幅1920px)?_比率16x9$/)?.[0] ?? ''
+  const suffix = stem.match(/(?:_幅1920px)?_比率(?:16x9|自動)$/)?.[0] ?? ''
   const parts = stem.slice(0, stem.length - suffix.length).split('_')
   const ending = (omitted: number) => '_ほか' + omitted + '項目' + suffix + '.png'
   let prefix = ''
@@ -25,11 +25,20 @@ export function chartPngFilename(filename: string): string {
   return stem + '.png'
 }
 
-/** Rasterize a self-contained 16:9 chart with a viewBox, independent of the display size. */
+/** Only accept verified layouts up to the full HD export size, independent of preview zoom. */
+export function pngDimensions({ width, height }: { width: number; height: number }) {
+  const w = width * 2, h = height * 2
+  if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1 || w > 1920 || h > 1080 || w * h > 1920 * 1080) {
+    throw new RangeError('画像の寸法が出力範囲外です。')
+  }
+  return { width: w, height: h }
+}
+
 export async function saveChartPng(svg: SVGSVGElement, filename: string): Promise<void> {
+  const { width, height } = pngDimensions(svg.viewBox.baseVal)
   const canvas = document.createElement('canvas')
-  canvas.width = 1920
-  canvas.height = 1080
+  canvas.width = width
+  canvas.height = height
   const context = canvas.getContext('2d')
   if (!context) throw new Error('画像を描画できませんでした。')
 
@@ -52,7 +61,7 @@ export async function saveChartPng(svg: SVGSVGElement, filename: string): Promis
   }
 
   const png = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
-  if (!png) throw new Error('グラフのPNG画像を作成できませんでした。')
+  if (!png) throw new Error('PNG画像を作成できませんでした。')
   const link = document.createElement('a')
   link.download = chartPngFilename(filename)
   link.href = URL.createObjectURL(png)

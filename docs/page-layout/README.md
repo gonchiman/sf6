@@ -104,6 +104,8 @@
 
 ## 見本・適用状況と更新
 
+[MR推移](../../src/components/MrProgressPage.tsx)では、上段の設定を共有し、下段の出力を[共通タブ](../../src/components/ContentTabs.tsx)でグラフと表に切り替える。右端に直接保存、プレビュー、場所のコピーを並べ、選択中のタブに合わせて対象を切り替える。
+
 Steamページの「表示条件」と結果タブが場所コピーの適用箇所。設定・タブの表示名を[共通ボタン](../../src/components/ElementLocationCopyButton.tsx)の `segments` に渡す。時間帯比較では[表示形式の定義](../../src/components/SteamPlayerCountViewControls.tsx)を末尾に加える。
 
 [見出し帯とタブの構成例](examples/heading-bands.md)は設計用のひな形。ホーム配下の各ページと保管庫のパンくずは[共通シェル](../../src/components/AppShell.tsx)に実装済み。ラボ階層、多段タブ帯、一覧の右サイドバー、初期値管理画面、共通のPNG保存・出力画面は未導入。現在の[プレイヤー一覧](../../src/components/LegendPlayersPage.tsx)には表の上に検索欄がある。新設・移行する部分から標準を適用する。

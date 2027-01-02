@@ -1,20 +1,29 @@
 import { useRef, useState } from 'react'
-import type { MrProgressSeries } from '../lib/mrProgress'
-import { chartPngFilename, saveChartPng } from '../lib/saveChartPng'
+import { matchNumber, mrMatchRangeLabel, type MrMatchRow, type MrProgressSeries } from '../lib/mrProgress'
+import { chartPngFilename, pngDimensions, saveChartPng } from '../lib/saveChartPng'
+import { tableImageLayout } from '../lib/tableImageLayout'
 import { ChartSaveButton } from './ChartSaveButton'
 import { CollectionHistoryDialog } from './CollectionHistoryDialog'
 import { matchRangeLabel, MrProgressChart } from './MrProgressChart'
+import { MrProgressTableImage } from './MrProgressTableImage'
 
-export function MrProgressExport({ series }: { series: MrProgressSeries }) {
+export function MrProgressExport({ series, rows }: { series: MrProgressSeries; rows?: readonly MrMatchRow[] }) {
   const image = useRef<SVGSVGElement>(null)
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
-  const [customName, setCustomName] = useState<string | null>(null)
+  const [names, setNames] = useState<{ chart?: string; table?: string }>({})
+  const format = rows ? 'table' : 'chart'
+  const customName = names[format]
+  const title = rows ? '表の画像出力' : 'グラフ出力'
+  const size = pngDimensions(rows ? tableImageLayout(rows.length) : { width: 960, height: 540 })
   const source = series.isSample ? '_架空データ' : ''
-  const autoName = `ケン_${series.unit}推移${source}_${matchRangeLabel(series)}_幅1920px_比率16x9.png`
+  const suffix = rows ? `表_${mrMatchRangeLabel(rows[0].match, rows.at(-1)!.match)}_幅1920px_比率自動` : '幅1920px_比率16x9'
+  const autoName = `ケン_${series.unit}推移${source}_${matchRangeLabel(series)}_${suffix}.png`
   const filename = customName?.trim() || autoName
-  const preview = <MrProgressChart series={series} width={960} imageRef={image} />
+  const preview = rows
+    ? <MrProgressTableImage series={series} rows={rows} imageRef={image} />
+    : <MrProgressChart series={series} width={960} imageRef={image} />
 
   async function save() {
     if (!image.current || saving) return
@@ -32,7 +41,7 @@ export function MrProgressExport({ series }: { series: MrProgressSeries }) {
   const error = failed && <span role="alert">画像を保存できませんでした。</span>
   return <>
     <ChartSaveButton saving={saving} onSave={save} />
-    <button type="button" className="output-icon-button" aria-label="グラフ出力へ"
+    <button type="button" className="output-icon-button" aria-label={title + 'へ'}
       aria-haspopup="dialog" onClick={() => setOpen(true)}>
       <span className="output-icon-face" aria-hidden="true">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -41,16 +50,16 @@ export function MrProgressExport({ series }: { series: MrProgressSeries }) {
         </svg>
       </span>
     </button>
-    {open ? <CollectionHistoryDialog title="グラフ出力" className="mr-dialog" onClose={() => setOpen(false)}>
+    {open ? <CollectionHistoryDialog title={title} className="mr-dialog" onClose={() => setOpen(false)}>
       <div className="mr-export">
         {preview}
         <label>ファイル名
-          <input value={customName ?? autoName} onChange={event => setCustomName(event.target.value)} />
+          <input value={customName ?? autoName} onChange={event => setNames({ ...names, [format]: event.target.value })} />
         </label>
         {filename !== chartPngFilename(filename) && <span>保存名　{chartPngFilename(filename)}</span>}
         <div className="mr-dialog-actions">
-          <span>PNG　1,920 × 1,080 px</span>
-          <button type="button" disabled={customName === null} onClick={() => setCustomName(null)}>自動名に戻す</button>
+          <span>PNG　{matchNumber(size.width)} × {matchNumber(size.height)} px</span>
+          <button type="button" disabled={customName === undefined} onClick={() => setNames({ ...names, [format]: undefined })}>自動名に戻す</button>
           <button type="button" onClick={save} disabled={saving} aria-busy={saving}>{saving ? '保存中…' : '画像を保存'}</button>
         </div>
         {error}

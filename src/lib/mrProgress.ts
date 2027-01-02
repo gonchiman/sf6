@@ -11,6 +11,37 @@ export type MatchRange = 'all' | typeof recentMatchCounts[number] | { first: num
 export const matchNumber = new Intl.NumberFormat('ja-JP').format
 export type MrHistory = Pick<MrProgressSeries, 'values' | 'isSample'>
 
+export function mrMatchRangeLabel(first: number, last: number) {
+  return first === last ? `${matchNumber(last)}戦目` : `${matchNumber(first)}〜${matchNumber(last)}戦目`
+}
+
+export const mrMatchColumns = ['試合', '試合前MR', '試合後MR', '増減（MR）'] as const
+export type MrMatchRow = { match: number; before: number; after: number; change: number }
+
+export function mrChangeColor(change: number) {
+  return change > 0 ? '#14684e' : change < 0 ? '#af404a' : '#222'
+}
+
+export function mrMatchCells({ match, before, after, change }: MrMatchRow) {
+  const sign = change > 0 ? '+' : change < 0 ? '−' : ''
+  return [matchNumber(match) + '戦目', matchNumber(before), matchNumber(after), sign + matchNumber(Math.abs(change))]
+}
+
+/** Count pages back from the last match, so the newest ten always stay together. */
+export function mrMatchPage({ firstMatch, values }: MrProgressSeries, requestedPage?: number) {
+  const size = 10
+  const count = values.length - 1
+  const pages = Math.ceil(count / size)
+  const page = Math.max(1, Math.min(requestedPage ?? pages, pages))
+  const end = count - (pages - page) * size
+  const rows: MrMatchRow[] = []
+  for (let i = Math.max(0, end - size); i < end; i++) {
+    const before = values[i], after = values[i + 1]
+    rows.push({ match: firstMatch + i, before, after, change: after - before })
+  }
+  return { rows, page, pages }
+}
+
 // Reproduce the approved preview. All presets slice this same fictional record.
 function sampleRatings(): number[] {
   let seed = 7321
