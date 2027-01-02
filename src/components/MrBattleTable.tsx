@@ -37,6 +37,10 @@ export function MrBattleSource({ battles }: { battles: BattleMatch[] }) {
   </div>
 }
 
+export function MrMatchGap({ columns }: { columns: number }) {
+  return <tr className="mr-match-gap"><td colSpan={columns}>欠測</td></tr>
+}
+
 export function MrBattleTable({ rows, characterName }: { rows: MrMatchRow[]; characterName: string }) {
   const { ref, width } = useChartWidth(true, 960)
   const [selected, setSelected] = useState<BattleMatch>()
@@ -76,6 +80,7 @@ export function MrBattleTable({ rows, characterName }: { rows: MrMatchRow[]; cha
         const [match, time, result, character, control, opponentMr, before, after, change] = mrBattleCells(row)
         const open = !!battle && selected === battle
         return <Fragment key={row.match}>
+          {row.gapBefore && <MrMatchGap columns={count} />}
           <tr className={battle ? 'mr-battle-toggle' : undefined} data-open={open || undefined}
             onClick={battle ? () => setSelected(open ? undefined : battle) : undefined}>
             <th scope="row">{battle ? <button type="button" ref={open ? trigger : undefined}

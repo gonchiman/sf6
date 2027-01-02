@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   editMatchRange, mrBattleCells, mrBattlePeriod, mrMatchCells, mrMatchPage, parseMrHistory, recentMatchCounts, resolveMatchRange,
-  sampleMrHistory, savedMrHistory, selectMrSeries,
+  formatMrInput, parseMrInput, sampleMrHistory, savedMrHistory, selectMrSeries,
 } from './mrProgress.ts'
 import type { MrStore } from './mrHistoryFile.ts'
 import type { BattleMatch } from './mrBattleLog.ts'
@@ -60,6 +60,62 @@ test('手動追記は対戦情報を補わず、別の対象・不整合・フ�
   const plain = { values: record, isSample: false }
   assert.deepEqual(await savedMrHistory(record, { ...stored, readBattles: async () => null }, target), plain)
   assert.deepEqual(await savedMrHistory(record, stored), plain)
+})
+
+test('欠測後の試合は実際の開始値から増減を計算し、ページ境界や範囲指定でも同じ位置に区切りを出す', async () => {
+  const gaps = [{ match: 5, before: 1410 }, { match: 10, before: 1508 }]
+  const source = JSON.parse((await stored.readBattles!())!)
+  source.schemaVersion = 2
+  for (const { match, before } of gaps) {
+    source.matches[match - 1].gapBefore = true
+    source.matches[match - 1].player.mr = before
+  }
+  const store = { ...stored, readBattles: async () => JSON.stringify(source) }
+  const history = await savedMrHistory(record, store, target, gaps)
+  assert.equal(history.battles?.length, 14)
+  const series = selectMrSeries(history, 'all')
+  assert.equal(series.hasGaps, true)
+  assert.deepEqual(series.gaps, gaps)
+  assert.deepEqual(mrMatchPage(series, 1).rows.map(r => r.match), [1, 2, 3, 4])
+  const { rows } = mrMatchPage(series)
+  assert.equal(rows.length, 10)
+  assert.deepEqual(rows.filter(r => r.gapBefore).map(r => r.match), [5, 10])
+  assert.equal(rows[0].before, 1410)
+  assert.equal(rows[0].change, 98)
+  assert.equal(rows[5].change, -8)
+  const recent = selectMrSeries(history, 10)
+  assert.equal(recent.values[0], 1410)
+  assert.deepEqual(mrMatchPage(recent).rows, rows)
+  assert.equal(history.values[4], 1500)
+  const single = selectMrSeries(history, { first: 5, last: 5 })
+  assert.deepEqual(single.values, [1410, 1508])
+  assert.deepEqual(single.gaps, [gaps[0]])
+  const inside = selectMrSeries(history, { first: 6, last: 9 })
+  assert.equal(inside.hasGaps, true)
+  assert.deepEqual(inside.gaps, [])
+  assert.equal(inside.values[0], 1508)
+  for (const readBattles of [async () => null, async () => '{', stored.readBattles]) {
+    const fallback = await savedMrHistory(record, { ...store, readBattles }, target, gaps)
+    assert.equal(fallback.battles, undefined)
+    assert.deepEqual(fallback.gaps, gaps)
+    assert.equal(mrMatchPage(selectMrSeries(fallback, 'all')).rows[0].change, 98)
+  }
+  const bad = await savedMrHistory(record, store, target, gaps.slice(0, 1))
+  assert.match(bad.battleError!, /一致しない/)
+})
+
+test('全試合の編集、通常の追記と欠測後の追記で各区間の開始値を失わない', () => {
+  const first = { values: [1500, 1508], isSample: false }
+  const restart = parseMrInput('1480 1488 1496', first, true)
+  assert.deepEqual(restart, { values: [1500, 1508, 1488, 1496], gaps: [{ match: 2, before: 1480 }] })
+  const appended = parseMrInput('1501', { ...restart, isSample: false })
+  const next = parseMrInput('１５０１ 1508', { ...appended, isSample: false }, true)
+  assert.deepEqual(next.gaps, [{ match: 2, before: 1480 }, { match: 5, before: 1501 }])
+  assert.equal(formatMrInput(next), '1500 1508\n欠測\n1480 1488 1496 1501\n欠測\n1501 1508')
+  assert.deepEqual(parseMrInput(formatMrInput(next)), next)
+  assert.throws(() => parseMrInput('1500', first, true))
+  assert.throws(() => parseMrInput('1500 1508 欠測 1499'))
+  assert.throws(() => parseMrInput('1500 1508 欠測 欠測 1400 1408'))
 })
 
 test('すべての表示範囲が同じ1,000戦の開始値と各試合後のMRを使う', () => {

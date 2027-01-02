@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { formatMrFile } from '../src/lib/mrHistoryFile.ts'
+import { formatMrFile, parseMrFile } from '../src/lib/mrHistoryFile.ts'
 import { importMrBattleLog } from './import-mr-battle-log.ts'
 import { parseBattleLog, type BattleMatch } from './lib/mr-battle-log.ts'
 
@@ -64,6 +64,47 @@ test('確認だけではフォルダも作らず、保存時は対戦とMRを同
   const backup = join(backups, (await readdir(backups))[0])
   assert.equal(await readFile(join(backup, '1234567890-ryu.matches.json'), 'utf8'), previous)
   assert.equal(await readFile(join(backup, '1234567890-ryu.json'), 'utf8'), formatMrFile([1500, 1508, 1501], target))
+})
+
+test('共通試合なしの再開は欠測を両ファイルに保存し、重複や手動変更から保護する', async t => {
+  const { input, mr, sidecar, run, write, backups } = await fixture(t)
+  await write()
+  const original = await readFile(mr, 'utf8')
+  const d = bout(30, 1400, 1408), e = bout(31, 1408, 1401)
+  await writeFile(input, log(d))
+  const preview = await run()
+  assert.equal(preview.gapCount, 1)
+  assert.equal(preview.written, false)
+  assert.equal(await readFile(mr, 'utf8'), original)
+  assert.equal((await write()).added, 1)
+  assert.equal(await readFile(join(backups, (await readdir(backups))[0], '1234567890-ryu.json'), 'utf8'), original)
+  const saved = JSON.parse(await readFile(sidecar, 'utf8'))
+  assert.equal(saved.schemaVersion, 2)
+  assert.deepEqual(parseBattleLog(saved).matches, [a, b, { ...d, gapBefore: true }])
+  assert.equal((await write()).written, false)
+  await writeFile(input, log(d, e))
+  assert.equal((await write()).added, 1)
+  const record = parseMrFile(await readFile(mr, 'utf8'), target)
+  assert.deepEqual(record, { values: [1500, 1508, 1501, 1408, 1401], gaps: [{ match: 3, before: 1400 }] })
+  const before = await readFile(sidecar, 'utf8')
+  await writeFile(mr, formatMrFile(record.values, target))
+  await assert.rejects(write(), /手動変更/)
+  assert.equal(await readFile(sidecar, 'utf8'), before)
+})
+
+test('同じMRでも区切りを残し、前後の一致で連続性が確認できたら両ファイルから解除する', async t => {
+  const { input, mr, sidecar, write } = await fixture(t)
+  await write()
+  await writeFile(input, log(c))
+  await write()
+  const saved = await readFile(mr, 'utf8')
+  assert.deepEqual(parseMrFile(saved, target).gaps, [{ match: 3, before: 1501 }])
+  await writeFile(input, log(b, c))
+  const joined = await write()
+  assert.equal(joined.added, 0)
+  assert.equal(joined.mrChanged, true)
+  assert.equal(await readFile(mr, 'utf8'), formatMrFile([1500, 1508, 1501, 1510], target))
+  assert.deepEqual(JSON.parse(await readFile(sidecar, 'utf8')), JSON.parse(log(a, b, c)))
 })
 
 test('初回の既存MRが一致する場合も原文を退避し、表示項目だけの更新でMRを書き換えない', async t => {

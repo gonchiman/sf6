@@ -72,6 +72,20 @@ test('MR推移は設定と単一の出力を並べ、画面と保存画像で同
   assert.match(input, /リュウのMRを入力.*1234567890.*追加して保存/s)
   assert.doesNotMatch(input, /ケン|架空データ/)
   const page = mrMatchPage(series)
+  await t.test('記録の区切りをグラフ・表・保存用SVGに反映し、架空の試合や増減を作らない', () => {
+    const segmented = selectMrSeries({ ...saved, gaps: [{ match: 2, before: 1490 }] }, 'all')
+    const page = mrMatchPage(segmented)
+    for (const imageRef of [undefined, { current: null }]) {
+      const chart = renderToStaticMarkup(createElement(MrProgressChart, { series: segmented, width: 960, imageRef }))
+      assert.equal(chart.match(/<polyline /g)?.length, 2)
+      assert.match(chart, /記録試合数（戦）.*>欠測</)
+    }
+    const screen = renderToStaticMarkup(createElement(MrProgressTable, { ...page, onPage() {} }))
+    const png = renderToStaticMarkup(createElement(MrProgressExport, { series: segmented, rows: page.rows }))
+    for (const content of [screen, png]) assert.match(content, /1戦目.*1,508.*>欠測<.*2戦目.*1,490.*1,499.*\+9/)
+    assert.match(png, /viewBox="0 0 960 240"/)
+    assert.equal(screen.match(/scope="row"/g)?.length, 2)
+  })
   const table = renderToStaticMarkup(createElement(MrProgressTable, { ...page, onPage: () => {} }))
   const image = renderToStaticMarkup(createElement(MrProgressExport, { series, rows: page.rows }))
   assert.equal(table.match(/scope="row"/g)?.length, 10)
@@ -109,6 +123,12 @@ test('MR推移は設定と単一の出力を並べ、画面と保存画像で同
       assert.match(content, /2戦目.*未取得.*1,508.*1,499.*−9/)
     }
     assert.doesNotMatch(output, /記録対象の名前|相手の名前|MASTER|Steam|CrossPlatform|再生|42回/)
+    const gapSeries = { ...ryu, firstMatch: 11, battles: [match], hasGaps: true, gaps: [{ match: 11, before: 1500 }] }
+    const gapPage = mrMatchPage(gapSeries)
+    const gapScreen = renderToStaticMarkup(createElement(MrProgressTable, { ...gapPage, onPage() {} }))
+    const gapPng = renderToStaticMarkup(createElement(MrProgressExport, { series: gapSeries, rows: gapPage.rows }))
+    for (const content of [gapScreen, gapPng]) assert.match(content, />欠測<.*11戦目.*イングリッド.*1,500.*1,508.*\+8/)
+    assert.match(gapScreen, /colSpan="9">欠測</i)
 
     const characterImage = (character: string) => {
       const battle = { ...match, opponent: { ...match.opponent, character } }
@@ -138,6 +158,10 @@ test('表は1〜10戦を自然な高さで2倍出力し、空ページや上限�
     }
   }
   for (const n of [0, 11, 1.5, NaN]) assert.throws(() => tableImageLayout(n), RangeError)
+  for (const gaps of [-1, 1.5, NaN, 11]) assert.throws(() => tableImageLayout(10, true, gaps), RangeError)
+  const crowded = tableImageLayout(10, true, 10)
+  assert.deepEqual(pngDimensions(crowded), { width: 1920, height: 1080 })
+  assert.equal(crowded.headerHeight + 10 * (crowded.rowHeight + crowded.gapHeight), crowded.tableHeight)
   for (const [width, height] of [[0, 4], [960, 541], [961, 1], [960, NaN]]) {
     assert.throws(() => pngDimensions({ width, height }), RangeError)
   }

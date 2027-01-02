@@ -1,5 +1,6 @@
+import { Fragment } from 'react'
 import { matchNumber, mrChangeColor, mrMatchCells, mrMatchColumns, mrMatchRangeLabel, type mrMatchPage } from '../lib/mrProgress'
-import { MrBattleSource, MrBattleTable } from './MrBattleTable'
+import { MrBattleSource, MrBattleTable, MrMatchGap } from './MrBattleTable'
 import '../table.css'
 
 type Props = ReturnType<typeof mrMatchPage> & { characterName?: string; onPage: (page: number) => void }
@@ -13,11 +14,14 @@ export function MrProgressTable({ page, pages, rows, onPage, characterName = 'ã‚
         <thead><tr>{mrMatchColumns.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
         <tbody>{rows.map(row => {
           const [match, before, after, change] = mrMatchCells(row)
-          return <tr key={row.match}>
-            <th scope="row">{match}</th>
-            <td>{before}</td><td>{after}</td>
-            <td style={{ color: mrChangeColor(row.change) }}>{change}</td>
-          </tr>
+          return <Fragment key={row.match}>
+            {row.gapBefore && <MrMatchGap columns={mrMatchColumns.length} />}
+            <tr>
+              <th scope="row">{match}</th>
+              <td>{before}</td><td>{after}</td>
+              <td style={{ color: mrChangeColor(row.change) }}>{change}</td>
+            </tr>
+          </Fragment>
         })}</tbody>
       </table>
     </div>}

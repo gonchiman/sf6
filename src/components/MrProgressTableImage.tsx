@@ -3,7 +3,7 @@ import {
   mrBattleCells, mrBattleHeaders, mrBattlePeriod, mrChangeColor, mrMatchCells, mrMatchColumns, mrMatchRangeLabel,
   type MrMatchRow, type MrProgressSeries,
 } from '../lib/mrProgress'
-import { tableImageLayout } from '../lib/tableImageLayout'
+import { mrTableImageLayout } from '../lib/tableImageLayout'
 
 export function MrProgressTableImage({ series, rows, imageRef }: {
   series: MrProgressSeries
@@ -14,12 +14,12 @@ export function MrProgressTableImage({ series, rows, imageRef }: {
   const battles = rows.flatMap(row => row.battle ?? [])
   const groups = battles.length ? mrBattleHeaders(character) : undefined
   const { width, height, margin, top, tableWidth, tableHeight, rowHeight, padding, fontSize, titleSize, detailSize,
-    columns, headerHeight } = tableImageLayout(rows.length, !!groups)
+    columns, headerHeight, gapHeight, rowTops } = mrTableImageLayout(rows)
   const labels = groups ? [...groups.base, ...groups.columns] : mrMatchColumns
   const title = `${character}のMR推移`
   const source = series.isSample ? 'ランクマッチ（架空データ）' : 'ランクマッチ'
-  const range = '表示範囲　' + mrMatchRangeLabel(series.firstMatch, series.firstMatch + series.values.length - 2)
-  const page = '掲載試合　' + mrMatchRangeLabel(rows[0].match, rows.at(-1)!.match)
+  const range = (series.hasGaps ? '記録範囲　' : '表示範囲　') + mrMatchRangeLabel(series.firstMatch, series.firstMatch + series.values.length - 2)
+  const page = (series.hasGaps ? '掲載記録　' : '掲載試合　') + mrMatchRangeLabel(rows[0].match, rows.at(-1)!.match)
   const align = (i: number, header = false) => {
     const { x, width } = columns[i]
     if (groups && (header || i === 1 || i === 2 || i === 4)) return { x: x + width / 2, textAnchor: 'middle' } as const
@@ -49,8 +49,6 @@ export function MrProgressTableImage({ series, rows, imageRef }: {
         {columns.map(({ x }, i) => i > 0 &&
           <line key={x} x1={x} x2={x} y1={groups && i > 3 && i !== 6 ? headerHeight / 2 : 0} y2={tableHeight} />)}
         {groups && <line x1={columns[3].x} x2={tableWidth} y1={headerHeight / 2} y2={headerHeight / 2} />}
-        {rows.map((row, i) =>
-          <line key={row.match} x1={0} x2={tableWidth} y1={headerHeight + i * rowHeight} y2={headerHeight + i * rowHeight} />)}
       </g>
       <g dominantBaseline="central" fontWeight={600} fill="#444">
         {groups && <g textAnchor="middle">
@@ -61,9 +59,13 @@ export function MrProgressTableImage({ series, rows, imageRef }: {
           y={groups && i >= 3 ? headerHeight * 0.75 : headerHeight / 2}>{label}</text>)}
       </g>
       {rows.map((row, i) =>
-        <g key={row.match} dominantBaseline="central">
+        <g key={row.match} transform={`translate(0 ${rowTops[i]})`} dominantBaseline="central">
+          {row.gapBefore ? <>
+            <rect y={-gapHeight} width={tableWidth} height={gapHeight} fill="#e8edf3" stroke="#d6d6d6" />
+            <text x={tableWidth / 2} y={-gapHeight / 2} textAnchor="middle" fontSize={detailSize} fontWeight={600} fill="#546274">欠測</text>
+          </> : <line x2={tableWidth} stroke="#d6d6d6" />}
           {(groups ? mrBattleCells(row) : mrMatchCells(row)).map((cell, j) =>
-            <text key={j} y={headerHeight + (i + 0.5) * rowHeight} {...align(j)}
+            <text key={j} y={rowHeight / 2} {...align(j)}
               fill={j === 0 ? '#444' : j === columns.length - 1 ? mrChangeColor(row.change) : '#222'}>
               {cell}
             </text>)}

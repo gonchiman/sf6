@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { authorizeMrFolder, browserFolderSupported, chooseMrFolder, restoreMrFolder } from '../lib/mrBrowserStore'
-import { asStorageError, formatMrFile, MrStorageError, parseMrFile, type MrStore, type MrTarget } from '../lib/mrHistoryFile'
+import { asStorageError, formatMrFile, MrStorageError, parseMrFile, type MrRecord, type MrStore, type MrTarget } from '../lib/mrHistoryFile'
 import { isMrLocalHost, localMrStore } from '../lib/mrLocalStore'
 import { sampleMrHistory, savedMrHistory, type MrHistory } from '../lib/mrProgress'
 
@@ -36,7 +36,8 @@ export function useMrRecording(show: (history: MrHistory) => void, player?: MrTa
       if (!target || signal?.aborted) return
       const content = await target.read()
       if (signal?.aborted) return
-      const history = content === null ? undefined : await savedMrHistory(parseMrFile(content, player), target, player)
+      const record = content === null ? undefined : parseMrFile(content, player)
+      const history = record && await savedMrHistory(record.values, target, player, record.gaps)
       if (signal?.aborted) return
       setRecording({ store: target, snapshot: { content, history } })
       // Registering an empty folder after a temporary preview should keep the user's input.
@@ -54,13 +55,13 @@ export function useMrRecording(show: (history: MrHistory) => void, player?: MrTa
     return () => controller.abort()
   }, [load])
 
-  async function save(values: readonly number[]) {
+  async function save({ values, gaps }: MrRecord) {
     if (!store || !snapshot || busy) throw new MrStorageError('storage')
-    const content = formatMrFile(values, player)
+    const content = formatMrFile(values, player, gaps)
     setBusy(true)
     try {
       await store.save(snapshot.content, content)
-      const history = await savedMrHistory(values, store, player)
+      const history = await savedMrHistory(values, store, player, gaps)
       setRecording({ store, snapshot: { content, history } })
       show(history)
     } catch (cause) {

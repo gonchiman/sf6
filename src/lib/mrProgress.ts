@@ -1,11 +1,14 @@
 import { parseBattleFile, type BattleFighter, type BattleMatch } from './mrBattleLog.ts'
-import type { MrStore, MrTarget } from './mrHistoryFile.ts'
+import type { MrGap, MrRecord, MrStore, MrTarget } from './mrHistoryFile.ts'
 
 export type MrProgressSeries = {
   unit: 'MR' | 'LP'
   characterName?: string
   /** The first value is the rating before firstMatch, followed by one value per match. */
   values: readonly number[]
+  /** Breaks in this range, using absolute record numbers. */
+  gaps?: readonly MrGap[]
+  hasGaps?: boolean
   /** One detail per match, beginning at values[0]. Manually appended ratings can have no detail. */
   battles?: readonly BattleMatch[]
   firstMatch: number
@@ -15,17 +18,20 @@ export type MrProgressSeries = {
 export const recentMatchCounts = [10, 100, 500] as const
 export type MatchRange = 'all' | typeof recentMatchCounts[number] | { first: number; last: number }
 export const matchNumber = new Intl.NumberFormat('ja-JP').format
-export type MrHistory = Pick<MrProgressSeries, 'values' | 'isSample' | 'battles'> & { battleError?: string }
+export type MrHistory = Pick<MrProgressSeries, 'values' | 'isSample' | 'battles' | 'gaps'> & { battleError?: string }
 
-export async function savedMrHistory(values: readonly number[], store: MrStore, target?: MrTarget): Promise<MrHistory> {
-  const history = { values, isSample: false }
+export async function savedMrHistory(values: readonly number[], store: MrStore, target?: MrTarget,
+  gaps: readonly MrGap[] = []): Promise<MrHistory> {
+  const history = { values, isSample: false, ...(gaps.length > 0 && { gaps }) }
   if (!target || !store.readBattles) return history
   try {
     const content = await store.readBattles()
     if (content === null) return history
     const { matches } = parseBattleFile(content, target)
     // MR can repeat. Only accept the entire log at its original positions, never guess an offset.
-    if (matches.some((m, i) => m.player.mr !== values[i] || m.mrAfter !== values[i + 1])) {
+    const starts = new Map(gaps.map(gap => [gap.match, gap.before]))
+    if (matches.some((m, i) => !!m.gapBefore !== starts.has(i + 1) ||
+      m.player.mr !== (starts.get(i + 1) ?? values[i]) || m.mrAfter !== values[i + 1])) {
       return { ...history, battleError: '対戦履歴とMR記録が一致しないため、MRのみ表示しています。' }
     }
     return { ...history, battles: matches }
@@ -39,7 +45,7 @@ export function mrMatchRangeLabel(first: number, last: number) {
 }
 
 export const mrMatchColumns = ['試合', '試合前MR', '試合後MR', '増減（MR）'] as const
-export type MrMatchRow = { match: number; before: number; after: number; change: number; battle?: BattleMatch }
+export type MrMatchRow = { match: number; before: number; after: number; change: number; battle?: BattleMatch; gapBefore?: true }
 
 export function mrBattlePeriod(battles: readonly BattleMatch[]) {
   if (!battles.length) return ''
@@ -79,17 +85,20 @@ export function mrMatchCells({ match, before, after, change }: MrMatchRow) {
 }
 
 /** Count pages back from the last match, so the newest ten always stay together. */
-export function mrMatchPage({ firstMatch, values, battles }: MrProgressSeries, requestedPage?: number) {
+export function mrMatchPage({ firstMatch, values, battles, gaps }: MrProgressSeries, requestedPage?: number) {
   const size = 10
   const count = values.length - 1
   const pages = Math.ceil(count / size)
   const page = Math.max(1, Math.min(requestedPage ?? pages, pages))
   const end = count - (pages - page) * size
   const rows: MrMatchRow[] = []
+  const starts = new Map(gaps?.map(gap => [gap.match, gap.before]))
   for (let i = Math.max(0, end - size); i < end; i++) {
-    const before = values[i], after = values[i + 1]
+    const match = firstMatch + i
+    const before = starts.get(match) ?? values[i], after = values[i + 1]
     const battle = battles?.[i]
-    rows.push({ match: firstMatch + i, before, after, change: after - before, ...(battle && { battle }) })
+    rows.push({ match, before, after, change: after - before, ...(battle && { battle }),
+      ...(starts.has(match) && { gapBefore: true }) })
   }
   return { rows, page, pages }
 }
@@ -129,6 +138,31 @@ export function parseMrHistory(input: string, previous?: readonly number[]): num
   return previous ? [...previous, ...ratings] : ratings
 }
 
+/** Keep the opening MR of every segment visible and editable, even without the detail file. */
+export function formatMrInput({ values, gaps }: Pick<MrHistory, 'values' | 'gaps'>) {
+  if (!gaps?.length) return values.join(' ')
+  const parts: string[] = []
+  let start = 0
+  for (const gap of gaps) {
+    parts.push(values.slice(start, gap.match).join(' '), '\n欠測\n', String(gap.before), ' ')
+    start = gap.match
+  }
+  parts.push(values.slice(start).join(' '))
+  return parts.join('')
+}
+
+export function parseMrInput(input: string, previous?: MrHistory, restart = false): MrRecord {
+  const ranges = input.split('欠測')
+  const gaps = previous?.gaps?.slice() ?? []
+  const values = previous && restart ? [...previous.values] : parseMrHistory(ranges.shift()!, previous?.values)
+  for (const range of ranges) {
+    const [before, ...after] = parseMrHistory(range)
+    gaps.push({ match: values.length, before })
+    for (const rating of after) values.push(rating)
+  }
+  return { values, gaps }
+}
+
 export function resolveMatchRange(range: MatchRange, total: number) {
   if (range === 'all') return { first: 1, last: total }
   if (typeof range === 'number') return { first: Math.max(1, total - range + 1), last: total }
@@ -145,9 +179,13 @@ export function editMatchRange(range: { first: number; last: number }, field: 'f
 
 export function selectMrSeries(history: MrHistory, range: MatchRange): MrProgressSeries {
   const { first, last } = resolveMatchRange(range, history.values.length - 1)
+  const gaps = history.gaps?.filter(gap => gap.match >= first && gap.match <= last)
+  const values = history.values.slice(first - 1, last + 1)
+  if (gaps?.[0]?.match === first) values[0] = gaps[0].before
   return {
     unit: 'MR',
-    values: history.values.slice(first - 1, last + 1),
+    values,
+    ...(history.gaps?.length && { hasGaps: true, gaps }),
     ...(history.battles && { battles: history.battles.slice(first - 1, last) }),
     firstMatch: first,
     isSample: history.isSample,

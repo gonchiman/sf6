@@ -9,15 +9,17 @@ export function matchRangeLabel({ firstMatch, values }: MrProgressSeries) {
 }
 
 export function MrProgressChart({ series, width, imageRef }: Props) {
-  const { firstMatch, values, isSample, unit } = series
+  const { values, isSample, unit } = series
   const exporting = !!imageRef
-  const { height, left, right, top, bottom, x, y, xTicks, yTicks, points, strokeWidth } =
+  const { height, left, right, top, bottom, x, y, xTicks, yTicks, segments, markers, strokeWidth } =
     mrProgressPlot(series, width, exporting)
   const title = `${series.characterName ?? 'ケン'}の${unit}推移`
   const range = matchRangeLabel(series)
+  const axis = series.hasGaps || markers.length ? '記録試合数（戦）' : '通算試合数（戦）'
+  const gaps = markers.length ? `・欠測${matchNumber(markers.length)}か所` : ''
   const source = isSample ? 'ランクマッチ（架空データ）' : 'ランクマッチ'
   return <svg ref={imageRef} width={width} height={height} viewBox={`0 0 ${width} ${height}`}
-    role="img" aria-label={`${title}・${source}・${range}`}
+    role="img" aria-label={`${title}・${source}・${range}${gaps}`}
     fontFamily="Yu Gothic, YuGothic, Hiragino Kaku Gothic ProN, system-ui, sans-serif"
     fontSize={exporting || width < 435 ? 11 : 12} fill="#555" style={{ fontVariantNumeric: 'tabular-nums' }}>
     {!exporting && <desc>開始時 {matchNumber(values[0])}、終了時 {matchNumber(values.at(-1)!)}。試合ごとの値は表で確認できます。</desc>}
@@ -33,8 +35,12 @@ export function MrProgressChart({ series, width, imageRef }: Props) {
     </g>)}
     {xTicks.map(value => <text key={value} x={x(value)} y={bottom + 19} textAnchor="middle">{matchNumber(value)}</text>)}
     <text x={(left + right) / 2} y={height - (exporting ? 14 : 8)} textAnchor="middle"
-      fontSize={12} fontWeight="bold" fill="#444">通算試合数（戦）</text>
-    <polyline points={points} fill="none" stroke="#1767cf" strokeWidth={strokeWidth}
-      strokeLinejoin="round" strokeLinecap="round" />
+      fontSize={12} fontWeight="bold" fill="#444">{axis}</text>
+    {markers.map(marker => <g key={marker.match}>
+      <line x1={marker.x} x2={marker.x} y1={top - 6} y2={bottom} stroke="#8795a6" strokeDasharray="4 4" />
+      {marker.label && <text x={Math.max(left + 8, marker.x)} y={top - 12} textAnchor="middle" fill="#546274">欠測</text>}
+    </g>)}
+    {segments.map((points, i) => <polyline key={i} points={points} fill="none" stroke="#1767cf" strokeWidth={strokeWidth}
+      strokeLinejoin="round" strokeLinecap="round" />)}
   </svg>
 }

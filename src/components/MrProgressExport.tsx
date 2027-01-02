@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { matchNumber, mrMatchRangeLabel, type MrMatchRow, type MrProgressSeries } from '../lib/mrProgress'
 import { chartPngFilename, pngDimensions, saveChartPng } from '../lib/saveChartPng'
-import { tableImageLayout } from '../lib/tableImageLayout'
+import { mrTableImageLayout } from '../lib/tableImageLayout'
 import { ChartSaveButton } from './ChartSaveButton'
 import { CollectionHistoryDialog } from './CollectionHistoryDialog'
 import { matchRangeLabel, MrProgressChart } from './MrProgressChart'
@@ -16,7 +16,7 @@ export function MrProgressExport({ series, rows }: { series: MrProgressSeries; r
   const format = rows ? 'table' : 'chart'
   const customName = names[format]
   const title = rows ? '表の画像出力' : 'グラフ出力'
-  const layout = rows && tableImageLayout(rows.length, rows.some(row => row.battle))
+  const layout = rows && mrTableImageLayout(rows)
   const size = pngDimensions(layout ?? { width: 960, height: 540 })
   const source = series.isSample ? '_架空データ' : ''
   const suffix = rows ? `表_${mrMatchRangeLabel(rows[0].match, rows.at(-1)!.match)}_幅1920px_比率自動` : '幅1920px_比率16x9'

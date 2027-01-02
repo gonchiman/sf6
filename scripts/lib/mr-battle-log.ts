@@ -2,7 +2,7 @@ import { isMrTarget } from '../../src/lib/mrHistoryFile.ts'
 import { parseBattleLog, type BattleFighter, type BattleLog } from '../../src/lib/mrBattleLog.ts'
 
 export {
-  parseBattleLog, battleRatings, mergeBattleLogs, type BattleFighter, type BattleMatch, type BattleLog,
+  parseBattleLog, battleRatings, battleGaps, mergeBattleLogs, type BattleFighter, type BattleMatch, type BattleLog,
 } from '../../src/lib/mrBattleLog.ts'
 
 // Transcribe the ranked list in screen order, newest first, without opening match details.

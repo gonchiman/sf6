@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { formatMrFile, MR_FILE_MAX_BYTES, mrCharacters, mrFilename, MrStorageError, parseMrFile, type MrTarget } from '../lib/mrHistoryFile'
-import { matchNumber, parseMrHistory, sampleMrHistory, type MrHistory } from '../lib/mrProgress'
+import { formatMrFile, MR_FILE_MAX_BYTES, mrCharacters, mrFilename, MrStorageError, parseMrFile, type MrRecord, type MrTarget } from '../lib/mrHistoryFile'
+import { formatMrInput, matchNumber, parseMrInput, sampleMrHistory, type MrHistory } from '../lib/mrProgress'
 import { CollectionHistoryDialog } from './CollectionHistoryDialog'
 import type { useMrRecording } from './useMrRecording'
 
@@ -11,8 +11,8 @@ type Props = {
   onClose: () => void
 }
 
-function downloadHistory(values: readonly number[], player?: MrTarget) {
-  const file = new Blob([formatMrFile(values, player)], { type: 'application/json' })
+function downloadHistory({ values, gaps }: MrRecord, player?: MrTarget) {
+  const file = new Blob([formatMrFile(values, player, gaps)], { type: 'application/json' })
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file)
   link.download = mrFilename(player)
@@ -24,19 +24,21 @@ export function MrRatingInput({ history, recording, onShow, onClose }: Props) {
   const character = mrCharacters[player?.character ?? 'ken']
   const [mode, setMode] = useState<string>()
   const [extra, setExtra] = useState('')
-  const [all, setAll] = useState(() => !history.isSample && history !== saved ? history.values.join(' ') : undefined)
+  const [all, setAll] = useState(() => !history.isSample && history !== saved ? formatMrInput(history) : undefined)
+  const [restartText, setRestartText] = useState('')
   const [warning, setWarning] = useState('')
   const [confirm, setConfirm] = useState(false)
   const [importing, setImporting] = useState(false)
-  const adding = !!saved && (mode === 'append' || (!mode && all === undefined))
+  const restart = !!saved && mode === 'restart'
+  const adding = !!saved && (restart || mode === 'append' || (!mode && all === undefined))
   const locked = busy || importing
-  const text = adding ? extra : all ?? saved?.values.join(' ') ?? ''
+  const text = restart ? restartText : adding ? extra : all ?? (saved ? formatMrInput(saved) : '')
 
   async function openFile(file: File) {
     setImporting(true)
     try {
       if (file.size > MR_FILE_MAX_BYTES) throw new MrStorageError('invalid')
-      setAll(parseMrFile(await file.text(), player).join(' '))
+      setAll(formatMrInput(parseMrFile(await file.text(), player)))
       setWarning('')
     } catch {
       setWarning('MR記録を読み込めませんでした。対象・形式・容量を確認してください。')
@@ -46,18 +48,20 @@ export function MrRatingInput({ history, recording, onShow, onClose }: Props) {
   async function submit(persist: boolean) {
     if (locked) return
     try {
-      const values = parseMrHistory(text, adding ? saved.values : undefined)
-      if (!persist) return onShow({ values, isSample: false })
+      const record = parseMrInput(text, adding ? saved : undefined, restart)
+      if (!persist) return onShow({ ...record, isSample: false })
       if (manual) {
-        downloadHistory(values, player)
-        return onShow({ values, isSample: false })
+        downloadHistory(record, player)
+        return onShow({ ...record, isSample: false })
       }
       if (!save) return
-      if (!adding && !confirm && saved?.values.some((v, i) => v !== values[i])) {
+      if (!adding && !confirm && saved && (saved.values.some((v, i) => v !== record.values[i]) ||
+        (saved.gaps?.length ?? 0) !== record.gaps.length || saved.gaps?.some(({ match, before }, i) =>
+          match !== record.gaps[i].match || before !== record.gaps[i].before))) {
         setConfirm(true)
         return
       }
-      await save(values)
+      await save(record)
       onClose()
     } catch (err) {
       setWarning(err instanceof Error ? err.message : '入力値を確認してください。')
@@ -79,18 +83,20 @@ export function MrRatingInput({ history, recording, onShow, onClose }: Props) {
         }} />
       </label>}
       {saved && <div className="mr-edit-mode">
-        <select aria-label="入力方法" disabled={locked} value={adding ? 'append' : 'edit'}
+        <select aria-label="入力方法" disabled={locked} value={restart ? 'restart' : adding ? 'append' : 'edit'}
           onChange={event => { setMode(event.target.value); setWarning(''); setConfirm(false) }}>
           <option value="append">試合を追加</option>
+          <option value="restart">欠測後の試合を追加</option>
           <option value="edit">全試合を編集</option>
         </select>
         <span>保存済み　{matchNumber(saved.values.length - 1)}戦　最終MR {matchNumber(saved.values.at(-1)!)}</span>
       </div>}
-      <label>{adding ? '追加する試合後のMR' : '開始時のMR、各試合後のMR'}（古い順・空白または改行区切り）
+      <label>{restart ? '再開時のMR、各試合後のMR' : adding ? '追加する試合後のMR' : '開始時のMR、各試合後のMR'}（古い順・空白または改行区切り）
         <textarea name="ratings" autoComplete="off" spellCheck={false} rows={adding ? 4 : 6} required
-          placeholder={adding ? '1518 1511' : '1500 1508 1501 1510'} value={text} disabled={locked}
+          placeholder={adding && !restart ? '1518 1511' : '1500 1508 1501 1510'} value={text} disabled={locked}
           onChange={event => {
-            if (adding) setExtra(event.currentTarget.value)
+            if (restart) setRestartText(event.currentTarget.value)
+            else if (adding) setExtra(event.currentTarget.value)
             else setAll(event.currentTarget.value)
             setWarning('')
             setConfirm(false)

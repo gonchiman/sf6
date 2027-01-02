@@ -26,6 +26,15 @@
   padding: 5px 8px;
   white-space: nowrap;
 }
+.data-table > tbody > .mr-match-gap > td {
+  height: auto;
+  padding-block: 3px;
+  background: #e8edf3;
+  color: #546274;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+}
 .mr-battle-table > tbody .mr-battle-character {
   text-align: left;
   white-space: normal;

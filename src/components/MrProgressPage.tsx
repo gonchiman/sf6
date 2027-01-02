@@ -92,7 +92,7 @@ function MrRecord({ player, select }: ReturnType<typeof useMrTarget>) {
   const table = mrMatchPage(series, page)
   const viewLabel = views.find(([id]) => id === view)![1]
   const summary = <div className="mr-foot" aria-live="polite">
-    <span>{view === 'table' && series.battles?.length ? characterName + '　' : ''}ランクマッチ｜{matchRangeLabel(series)}</span>
+    <span>{view === 'table' && series.battles?.length ? characterName + '　' : ''}ランクマッチ｜{series.hasGaps && '記録上の'}{matchRangeLabel(series)}</span>
     <span>1試合ごと　{matchNumber(values.length - 1)}戦</span>
   </div>
 
@@ -111,7 +111,7 @@ function MrRecord({ player, select }: ReturnType<typeof useMrTarget>) {
         <MrTargetPicker player={player} select={select} disabled={recording.busy} />
         {available && <MatchRangePicker range={range} total={total} onChange={changeRange} />}
         <div className="mr-source">
-          <span aria-live="polite">{available ? `${source}（${matchNumber(total)}戦）`
+          <span aria-live="polite">{available ? `${source}（${matchNumber(total)}戦${history.gaps?.length ? '・欠測' + matchNumber(history.gaps.length) + 'か所' : ''}）`
             : recording.busy ? '読み込み中…' : recording.error ? '読み込み失敗' : '記録なし'}</span>
           {recording.folders && <button type="button" onClick={recording.choose} disabled={recording.busy}>
             {recording.store ? '保存先を変更' : '保存先を選択'}

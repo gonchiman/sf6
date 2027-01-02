@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { battleRatings, mergeBattleLogs, parseBattleList, parseBattleLog, type BattleLog, type BattleMatch } from './mr-battle-log.ts'
+import { battleGaps, battleRatings, mergeBattleLogs, parseBattleList, parseBattleLog, type BattleLog, type BattleMatch } from './mr-battle-log.ts'
 
 function bout(minute: string, before: number, after: number): BattleMatch {
   return {
@@ -84,14 +84,84 @@ test('再取得で変動する表示名や再生回数を更新し、過去の�
   assert.deepEqual(stored.matches, [a, b])
 })
 
-test('対象違い・共通試合なし・重複部分の欠落や矛盾では結合を中止する', () => {
+test('対象違い・日時が曖昧な別の一覧・重複部分の欠落や矛盾では結合を中止する', () => {
   const original = log(a, b, c)
   assert.throws(() => mergeBattleLogs(original, { ...original, playerId: '1234567891',
     source: original.source.replace('1234567890', '1234567891') }), /記録対象/)
-  assert.throws(() => mergeBattleLogs(original, log(d)), /共通/)
+  assert.throws(() => mergeBattleLogs(log(a), log(b)), /共通/)
+  assert.throws(() => mergeBattleLogs(log(d), original), /共通/)
+  assert.throws(() => mergeBattleLogs(original, log(bout('18', 1480, 1490), bout('21', 1490, 1499))), /共通/)
   assert.throws(() => mergeBattleLogs(original, log(b, d)), /重複/)
   assert.throws(() => mergeBattleLogs(original, log(a, { ...b, mrAfter: 1502 })), /重複/)
   assert.throws(() => mergeBattleLogs(original, log({ ...b, player: { ...b.player, control: 'modern' } }, c)), /重複/)
   assert.throws(() => parseBattleLog(log(a, { ...a, mrAfter: 1507 })), /重複/)
   assert.deepEqual(battleRatings(original), [1500, 1508, 1501, 1501])
+})
+
+test('後日の独立した履歴は前後のMRが同じでも区切り、前後の試合を水増ししない', () => {
+  const saved = log(a, b), next = log(d)
+  const merged = mergeBattleLogs(saved, next)
+  assert.deepEqual(merged, { ...log(a, b, { ...d, gapBefore: true }), schemaVersion: 2 })
+  assert.deepEqual(battleRatings(merged), [1500, 1508, 1501, 1510])
+  assert.deepEqual(battleGaps(merged), [{ match: 3, before: 1501 }])
+  assert.deepEqual(mergeBattleLogs(merged, merged), merged)
+  assert.deepEqual(mergeBattleLogs(merged, next), merged)
+  assert.deepEqual(mergeBattleLogs(merged, saved), merged)
+  assert.deepEqual(mergeBattleLogs(next, merged), merged)
+  assert.deepEqual(mergeBattleLogs(saved, merged), merged)
+  assert.equal(d.gapBefore, undefined)
+})
+
+test('直近100戦を再取得した場合、99戦後は重複を除き、100戦・120戦後は取得できた100戦だけを追加する', () => {
+  const all = Array.from({ length: 220 }, (_, i) => ({
+    ...bout('00', 1500 + i, 1501 + i),
+    playedAt: new Date(Date.UTC(2024, 0, 1, 0, i * 3)).toISOString().slice(0, 16) + '+09:00',
+  }))
+  const previous = log(...all.slice(0, 100))
+  for (const offset of [99, 100, 120]) {
+    const next = log(...all.slice(offset, offset + 100))
+    const merged = mergeBattleLogs(previous, next)
+    assert.equal(merged.matches.length, offset === 99 ? 199 : 200)
+    assert.deepEqual(battleGaps(merged), offset === 99 ? [] : [{ match: 101, before: 1500 + offset }])
+    assert.deepEqual(mergeBattleLogs(merged, next), merged)
+    const complete = log(...all.slice(0, offset + 100))
+    assert.deepEqual(mergeBattleLogs(merged, complete), complete)
+  }
+})
+
+test('複数の欠測と再開時の試合前MRを保ち、再取得分と新規の連続した試合を照合する', () => {
+  const e = bout('23', 1769, 1765), f = bout('24', 1765, 1777)
+  const latest = { ...e, replayViews: 7, observedAt: '2024-03-02T01:02:03.000Z' }
+  const merged = mergeBattleLogs(mergeBattleLogs(log(a), log(c, d)), log(e))
+  const updated = mergeBattleLogs(merged, log(latest, f))
+  assert.deepEqual(battleRatings(updated), [1500, 1508, 1501, 1510, 1765, 1777])
+  assert.deepEqual(battleGaps(updated), [{ match: 2, before: 1501 }, { match: 4, before: 1769 }])
+  assert.deepEqual(updated.matches[3], { ...latest, gapBefore: true })
+  assert.deepEqual(mergeBattleLogs(updated, log(e, f)), updated)
+  assert.deepEqual(parseBattleLog(JSON.parse(JSON.stringify(updated))), updated)
+  assert.throws(() => mergeBattleLogs(updated, log({ ...e, mrAfter: 1766 })), /重複/)
+})
+
+test('欠測の両側を含む連続した一覧のみ、試合の補完と区切りの解除ができる', () => {
+  const old = mergeBattleLogs(log(a, b), log(d))
+  assert.deepEqual(mergeBattleLogs(old, log(b, c, d)), log(a, b, c, d))
+  assert.deepEqual(mergeBattleLogs(log(a, b, c, d), old), log(a, b, c, d))
+  assert.deepEqual(mergeBattleLogs(old, log(b, d)), log(a, b, d))
+  assert.throws(() => mergeBattleLogs(old, log(b, c)), /重複/)
+  assert.throws(() => mergeBattleLogs(old, log(c, d)), /重複/)
+  assert.throws(() => mergeBattleLogs(old, log(b, c, { ...d, side: 'left' })), /重複/)
+})
+
+test('欠測情報は新版の正しい境界にだけ許可する', () => {
+  const gap = { ...c, gapBefore: true } as const
+  const segmented = { ...log(a, gap), schemaVersion: 2 } as const
+  assert.deepEqual(parseBattleLog(segmented), segmented)
+  assert.deepEqual(parseBattleLog({ ...segmented, matches: [a, gap, c] }), segmented)
+  assert.throws(() => parseBattleLog(log(a, gap)))
+  assert.throws(() => parseBattleLog({ ...segmented, matches: [a, b] }))
+  assert.throws(() => parseBattleLog({ ...segmented, matches: [a, gap, { ...d, player: { ...d.player, mr: 1502 } }] }))
+  for (const matches of [[gap], [a, { ...b, gapBefore: true }], [d, gap], [a, gap, gap],
+    [a, { ...gap, gapBefore: false }], [a, { ...gap, gapBefore: 1 }], [a, { ...gap, count: 1 }]]) {
+    assert.throws(() => parseBattleLog({ ...segmented, matches }))
+  }
 })

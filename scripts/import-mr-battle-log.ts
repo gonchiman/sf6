@@ -4,7 +4,7 @@ import { basename, isAbsolute, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
 import { formatMrFile, MR_BATTLE_FILE_MAX_BYTES, MR_FILE_MAX_BYTES, mrBattleFilename, mrFilename, parseMrFile } from '../src/lib/mrHistoryFile.ts'
-import { battleRatings, mergeBattleLogs, parseBattleList, parseBattleLog } from './lib/mr-battle-log.ts'
+import { battleGaps, battleRatings, mergeBattleLogs, parseBattleList, parseBattleLog } from './lib/mr-battle-log.ts'
 import { documentsPath } from './lib/mr-history-service.ts'
 
 const conflict = '保存中の操作または変更を検出しました。既存のファイルと一時ファイルを確認してください。'
@@ -121,17 +121,22 @@ export async function importMrBattleLog(args: string[]) {
   const original = await read(mrPath, MR_FILE_MAX_BYTES)
   const saved = await read(logPath)
   const previous = saved === null ? undefined : parseLog(saved)
-  const oldValues = original === null ? undefined : parseMrFile(original, target)
+  const oldRecord = original === null ? undefined : parseMrFile(original, target)
   const merged = mergeBattleLogs(previous, incoming)
   const ratings = battleRatings(merged)
+  const gaps = battleGaps(merged)
+  const unchanged = isDeepStrictEqual(oldRecord, { values: ratings, gaps })
   if (previous) {
-    if (!isDeepStrictEqual(oldValues, battleRatings(previous))) throw new Error('保存済みのMR記録と対戦履歴が一致しません。手動変更を確認してください。')
-  } else if (oldValues && !(`,${ratings.join(',')},`).includes(`,${oldValues.join(',')},`)) {
+    if (!isDeepStrictEqual(oldRecord, { values: battleRatings(previous), gaps: battleGaps(previous) })) {
+      throw new Error('保存済みのMR記録と対戦履歴が一致しません。手動変更を確認してください。')
+    }
+  } else if (oldRecord && !unchanged && (oldRecord.gaps.length || gaps.length ||
+    !`,${ratings.join(',')},`.includes(`,${oldRecord.values.join(',')},`))) {
+    // Without match identities a flat sequence must never verify a join across a break.
     throw new Error('保存済みの全試合と連続して一致するMRがありません。')
   }
 
-  const unchanged = isDeepStrictEqual(oldValues, ratings)
-  const after = unchanged ? original! : formatMrFile(ratings, target)
+  const after = unchanged ? original! : formatMrFile(ratings, target, gaps)
   const logText = JSON.stringify(merged, null, 2) + '\n'
   if (Buffer.byteLength(logText) > MR_BATTLE_FILE_MAX_BYTES) throw new Error('対戦履歴の容量が上限を超えました。')
   const changed = !isDeepStrictEqual(previous, merged)
@@ -140,13 +145,14 @@ export async function importMrBattleLog(args: string[]) {
     await commit(directory, { path: mrPath, before: original, after }, { path: logPath, before: saved, after: logText })
   }
   return { matches: merged.matches.length, added: merged.matches.length - (previous?.matches.length ?? 0),
-    changed, written: changed && values.write, mrChanged: !unchanged }
+    changed, written: changed && values.write, mrChanged: !unchanged, ...(gaps.length > 0 && { gapCount: gaps.length }) }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   importMrBattleLog(process.argv.slice(2)).then(result => {
     const action = !result.changed ? '変更なし' : result.written ? '保存完了' : '確認のみ（保存には --write が必要です）'
-    console.log(`${action}　対戦履歴 ${result.matches}戦　追加 ${result.added}戦　MR記録 ${result.mrChanged ? '変更あり' : '変更なし'}`)
+    const gaps = result.gapCount ? `　欠測 ${result.gapCount}か所（試合数不明）` : ''
+    console.log(`${action}　対戦履歴 ${result.matches}戦　追加 ${result.added}戦　MR記録 ${result.mrChanged ? '変更あり' : '変更なし'}${gaps}`)
   }).catch(error => {
     console.error(error?.code?.startsWith('ERR_PARSE_ARGS') ? '--input <TSV|JSON> [--write] [--directory <保存先の絶対パス>]' :
       error?.code && !['invalid', 'storage', 'conflict'].includes(error.code) ? 'ファイルの読み書きに失敗しました。保存先と権限を確認してください。' : error.message)
