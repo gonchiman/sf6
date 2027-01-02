@@ -45,6 +45,7 @@
   align-items: center;
   justify-content: center;
   flex: none;
+  min-width: 44px;
   min-height: 44px;
   color: var(--text);
   text-decoration: none;

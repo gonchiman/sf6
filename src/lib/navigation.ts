@@ -1,4 +1,4 @@
-export const APP_TITLE = 'OVER DRIVE LAB'
+export const APP_TITLE = 'OD LAB'
 export const STEAM_PLAYER_COUNT_PAGE_TITLE = 'Steam同時接続数'
 
 function link<Id extends string>(id: Id, label: string, title = label) {
